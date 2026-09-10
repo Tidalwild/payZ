@@ -20,14 +20,11 @@ agent  --propose-->  kernel  --apply-->  world (stub | link | xmoney)
 | **Face** | CLI / one Allow card | Mint grants |
 | **Bindings** | `payz/world_link.py`, `payz/world_xmoney.py` signatures | Live keys |
 
-Map: `grant → propose → ask → send → Sent | NotSent | Uncertain | Refused`.
-Retry only after `inspect(landed=false)` or a new human Ask for maybe-double.
-
 ## Risks
 
 R1. closed — identity is `(to, cents, merchant, currency)`.
-R2. `uses` reset if CLI `set_grant` called carelessly.
-R3. Uncertain + inspect(landed=true) increments uses; double-count if send later also counts.
+R2. closed as design — `set_grant` is a new allowance (uses=0). Session restore is `load_state`, which keeps uses and lifts them to tape Sent if state was short.
+R3. inspect(landed=true) increments uses and writes Sent; reload must not allow a second send.
 R4. No maybe-double Ask verb.
 R5. Live binding temptation — refuse OAuth/keys.
 R6. Growing into aioZ — one verb only.
@@ -41,11 +38,11 @@ R6. Growing into aioZ — one verb only.
 | T2 | World protocol + StubWorld | done |
 | T3 | Propose merchant + currency; retry identity | done |
 | T4 | Fence tests + merchant/currency identity | done |
-| T5 | Persist grant/uses across Kernel reload | todo |
+| T5 | Persist grant/uses across Kernel reload | done |
 | T6 | maybe-double Ask opens a new attempt id | todo |
 | T7 | world_link.py + world_xmoney.py signatures | done |
 | T8 | CLI --merchant/--currency; --world drop | done |
-| T9 | Risk pass R2–R4 | todo |
+| T9 | Risk pass R3–R4 | todo |
 | T10 | Review + stop | todo |
 
 ## Stop
