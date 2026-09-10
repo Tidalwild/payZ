@@ -39,23 +39,18 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(x.log(), [])
 
     def test_uncertain_blocks_retry_until_new_ask_or_inspect(self):
-        """Open Uncertain blocks same-pay send until inspect(not landed) or new human Ask (maybe-double)."""
         x = k("drop")
         x.set_grant(Grant("@alice", 2500, 3))
         x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
         x.ask("human")
         u = x.send("kernel")
         self.assertEqual(u["attempt"]["outcome"], Outcome.UNCERTAIN.value)
-        # Same proposal still present; without new Ask, send is blocked.
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
-        # New human Ask (maybe-double) opens a new attempt id.
         x.ask("human")
         second = x.send("kernel")
         self.assertEqual(second["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertNotEqual(second["attempt"]["id"], u["attempt"]["id"])
-        # Still blocked without yet another Ask.
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
-        # Inspect first as not landed; then can proceed after Ask.
         self.assertTrue(x.inspect(u["attempt"]["id"], False)["ok"])
         self.assertTrue(x.inspect(second["attempt"]["id"], False)["ok"])
         x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
@@ -65,20 +60,37 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(sent["attempt"]["outcome"], Outcome.SENT.value)
         self.assertEqual(len(x.log()), 3)
 
-    def test_maybe_double_ask_opens_new_attempt_id(self):
+    def test_maybe_double_ask_keeps_prior_uncertain_row(self):
         x = k("drop")
         x.set_grant(Grant("@alice", 2500, 5))
         x.propose(Propose("@alice", 100, merchant="m", currency="USD"))
         x.ask("human")
         first = x.send("kernel")
-        self.assertEqual(first["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         first_id = first["attempt"]["id"]
-        # Fresh Ask allows maybe-double; new id.
-        x.ask("human")
+        asked = x.ask("human")
+        self.assertTrue(asked.get("maybe_double"))
         second = x.send("kernel")
-        self.assertEqual(second["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertGreater(second["attempt"]["id"], first_id)
-        self.assertEqual(len(x.log()), 2)
+        rows = x.log()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["id"], first_id)
+        self.assertEqual(rows[0]["outcome"], Outcome.UNCERTAIN.value)
+        self.assertEqual(rows[1]["outcome"], Outcome.UNCERTAIN.value)
+
+    def test_inspect_landed_does_not_double_count_uses(self):
+        x = k("drop")
+        x.set_grant(Grant("@alice", 2500, 1))
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        u = x.send("kernel")
+        self.assertTrue(x.inspect(u["attempt"]["id"], True)["ok"])
+        self.assertEqual(x.uses, 1)
+        x.load_state(x.dump_state())
+        self.assertEqual(x.uses, 1)
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        self.assertEqual(x.send("kernel")["refuse"], Refuse.OVER_CAP.value)
+        self.assertEqual(x.uses, 1)
 
     def test_different_merchant_or_currency_is_not_the_same_pay(self):
         x = k("drop")
@@ -97,7 +109,6 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(third["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         x.propose(Propose("@alice", 2500, merchant="shop-a", currency="USD"))
         x.ask("human")
-        # After new Ask for the original identity, maybe-double is allowed (new id).
         fourth = x.send("kernel")
         self.assertEqual(fourth["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertEqual(len(x.log()), 4)
