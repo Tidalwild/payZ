@@ -12,12 +12,14 @@ def k(mode="ack") -> Kernel:
 
 
 class KernelTests(unittest.TestCase):
-    def test_model_cannot_ask_or_send(self):
+    def test_model_cannot_ask_or_apply(self):
         x = k()
         x.set_grant(Grant("@alice", 2500, 1))
         x.propose(Propose("@alice", 2500))
         self.assertEqual(x.ask("model")["refuse"], Refuse.MODEL_DISPOSE.value)
         self.assertEqual(x.send("model")["refuse"], Refuse.MODEL_DISPOSE.value)
+        # World surface also refuses model Ask
+        self.assertFalse(x.world.ask("model")["ok"])
 
     def test_happy_path_one_use(self):
         x = k("ack")
@@ -38,7 +40,7 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OVER_CAP.value)
         self.assertEqual(x.log(), [])
 
-    def test_uncertain_blocks_retry_until_inspect_not_landed(self):
+    def test_Uncertain_blocks_equivalent_retry(self):
         x = k("drop")
         x.set_grant(Grant("@alice", 2500, 3))
         x.propose(Propose("@alice", 2500))
@@ -48,6 +50,14 @@ class KernelTests(unittest.TestCase):
         x.propose(Propose("@alice", 2500))
         x.ask("human")
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
+
+    def test_inspect_not_landed_allows_new_send(self):
+        x = k("drop")
+        x.set_grant(Grant("@alice", 2500, 3))
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        u = x.send("kernel")
+        self.assertEqual(u["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertTrue(x.inspect(u["attempt"]["id"], False)["ok"])
         x.propose(Propose("@alice", 2500))
         x.ask("human")

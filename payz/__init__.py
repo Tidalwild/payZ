@@ -1,4 +1,4 @@
-"""payZ — mini aioZ pay gate."""
+"""payZ — independent spend-gate."""
 
 from .kernel import Grant, Kernel, Outcome, Propose, Refuse
 

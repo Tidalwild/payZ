@@ -1,5 +1,5 @@
 [project]
 name = "payz"
 version = "0.1.0"
-description = "Mini aioZ pay gate: propose, Ask, dispose, Uncertain ≠ retry"
+description = "Independent spend-gate: propose, Ask, dispose, Uncertain ≠ retry"
 requires-python = ">=3.10"

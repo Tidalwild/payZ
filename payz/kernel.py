@@ -50,7 +50,7 @@ class Attempt:
 
 
 class Kernel:
-    """In-process disposer. Tape is jsonl. World is injected (stub or later X)."""
+    """In-process disposer. Tape is jsonl. World is injected (stub or later binding)."""
 
     def __init__(self, tape: Path, world):
         self.tape = Path(tape)
