@@ -1,0 +1,10 @@
+{
+  "id": "pay-alice-25",
+  "title": "Standing pay · @alice · $25",
+  "steps": [
+    { "id": "w1", "verb": "recall", "pointer": "grant/alice-25" },
+    { "id": "w2", "verb": "propose", "pointer": "pay.send/@alice/2500" },
+    { "id": "w3", "verb": "ask", "pointer": "ask/human" },
+    { "id": "w4", "verb": "halt", "pointer": "kernel/send" }
+  ]
+}

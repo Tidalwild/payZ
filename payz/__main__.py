@@ -1,0 +1,74 @@
+"""CLI: grant / propose / ask / send / inspect / log."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from .kernel import Grant, Kernel, Propose
+from .world import StubWorld
+
+DIR = Path.home() / ".payz"
+TAPE = DIR / "tape.jsonl"
+STATE = DIR / "state.json"
+
+
+def load(mode: str) -> Kernel:
+    DIR.mkdir(parents=True, exist_ok=True)
+    k = Kernel(TAPE, StubWorld(mode))
+    if STATE.exists():
+        k.load_state(json.loads(STATE.read_text()))
+    return k
+
+
+def save(k: Kernel) -> None:
+    STATE.write_text(json.dumps(k.dump_state()))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(prog="payz")
+    p.add_argument("--world", default="ack", choices=("ack", "drop", "refuse"))
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    g = sub.add_parser("grant")
+    g.add_argument("--to", required=True)
+    g.add_argument("--cents", type=int, required=True)
+    g.add_argument("--uses", type=int, default=1)
+
+    pr = sub.add_parser("propose")
+    pr.add_argument("--to", required=True)
+    pr.add_argument("--cents", type=int, required=True)
+
+    sub.add_parser("ask")
+    sub.add_parser("send")
+    sub.add_parser("log")
+
+    ins = sub.add_parser("inspect")
+    ins.add_argument("--id", type=int, required=True)
+    ins.add_argument("--landed", choices=("yes", "no"), required=True)
+
+    args = p.parse_args()
+    k = load(args.world)
+    if args.cmd == "grant":
+        k.set_grant(Grant(args.to, args.cents, args.uses))
+        save(k)
+        print(json.dumps({"ok": True, "grant": args.to}))
+        return
+    out = {"ok": False, "note": "unknown"}
+    if args.cmd == "propose":
+        out = k.propose(Propose(args.to, args.cents))
+    elif args.cmd == "ask":
+        out = k.ask("human")
+    elif args.cmd == "send":
+        out = k.send("kernel")
+    elif args.cmd == "log":
+        out = {"ok": True, "attempts": k.log()}
+    elif args.cmd == "inspect":
+        out = k.inspect(args.id, args.landed == "yes")
+    save(k)
+    print(json.dumps(out, indent=2))
+
+
+if __name__ == "__main__":
+    main()
