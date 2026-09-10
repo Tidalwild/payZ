@@ -101,9 +101,18 @@ class Kernel:
             return self._refuse(Refuse.MODEL_DISPOSE, "model cannot Ask")
         if self.proposal is None:
             return self._refuse(Refuse.NO_ASK, "nothing proposed")
+        pending = self._open_uncertain(self.proposal)
         self.asked = True
         self._last_ask_n = self._n
-        return {"ok": True, "asked": asdict(self.proposal), "next": "send"}
+        out: dict[str, Any] = {
+            "ok": True,
+            "asked": asdict(self.proposal),
+            "next": "send",
+        }
+        if pending:
+            out["maybe_double"] = True
+            out["note"] = "prior Uncertain kept; this Ask authorizes a new attempt id"
+        return out
 
     def send(self, who: str = "kernel") -> dict[str, Any]:
         if who == "model":
