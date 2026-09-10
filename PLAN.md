@@ -39,7 +39,7 @@ R6. Growing into aioZ — one verb only.
 | T3 | Propose merchant + currency; retry identity | done |
 | T4 | Fence tests + merchant/currency identity | done |
 | T5 | Persist grant/uses across Kernel reload | done |
-| T6 | maybe-double Ask opens a new attempt id | todo |
+| T6 | maybe-double Ask opens a new attempt id | done |
 | T7 | world_link.py + world_xmoney.py signatures | done |
 | T8 | CLI --merchant/--currency; --world drop | done |
 | T9 | Risk pass R3–R4 | todo |

@@ -75,6 +75,7 @@ class Kernel:
         self.uses = 0
         self.attempts: list[Attempt] = []
         self._n = 0
+        self._last_ask_n = 0
         if self.tape.exists():
             for line in self.tape.read_text().splitlines():
                 if line.strip():
@@ -88,6 +89,7 @@ class Kernel:
         self.uses = 0
         self.asked = False
         self.proposal = None
+        self._last_ask_n = 0
 
     def propose(self, p: Propose) -> dict[str, Any]:
         self.proposal = p
@@ -100,6 +102,7 @@ class Kernel:
         if self.proposal is None:
             return self._refuse(Refuse.NO_ASK, "nothing proposed")
         self.asked = True
+        self._last_ask_n = self._n
         return {"ok": True, "asked": asdict(self.proposal), "next": "send"}
 
     def send(self, who: str = "kernel") -> dict[str, Any]:
@@ -174,6 +177,7 @@ class Kernel:
             "proposal": asdict(self.proposal) if self.proposal else None,
             "asked": self.asked,
             "uses": self.uses,
+            "_last_ask_n": self._last_ask_n,
         }
 
     def load_state(self, raw: dict[str, Any]) -> None:
@@ -189,6 +193,7 @@ class Kernel:
             self.proposal = None
         self.asked = bool(raw.get("asked"))
         self.uses = int(raw.get("uses") or 0)
+        self._last_ask_n = int(raw.get("_last_ask_n") or 0)
         self._sync_uses_from_tape()
 
     def _landed_for_grant(self) -> int:
@@ -215,8 +220,12 @@ class Kernel:
         )
 
     def _open_uncertain(self, p: Propose) -> bool:
+        # Block only Uncertains created after the most recent human Ask.
+        # A fresh Ask (maybe-double) sets _last_ask_n so prior Uncertains no longer block.
         return any(
-            a.outcome == Outcome.UNCERTAIN and self._same_pay(a, p)
+            a.outcome == Outcome.UNCERTAIN
+            and self._same_pay(a, p)
+            and a.id > self._last_ask_n
             for a in self.attempts
         )
 
