@@ -75,6 +75,43 @@ class KernelTests(unittest.TestCase):
         x.ask("human")
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
 
+    def test_reload_keeps_uses_without_set_grant(self):
+        d = Path(tempfile.mkdtemp())
+        tape = d / "tape.jsonl"
+        x = Kernel(tape, StubWorld("ack"))
+        x.set_grant(Grant("@alice", 2500, 1))
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        self.assertEqual(x.send("kernel")["attempt"]["outcome"], Outcome.SENT.value)
+        snap = x.dump_state()
+        y = Kernel(tape, StubWorld("ack"))
+        y.load_state(snap)
+        self.assertEqual(y.uses, 1)
+        self.assertEqual(y.grant.to, "@alice")
+        y.propose(Propose("@alice", 2500))
+        y.ask("human")
+        self.assertEqual(y.send("kernel")["refuse"], Refuse.OVER_CAP.value)
+
+    def test_reload_counts_inspected_landed_and_new_grant_resets(self):
+        d = Path(tempfile.mkdtemp())
+        tape = d / "tape.jsonl"
+        x = Kernel(tape, StubWorld("drop"))
+        x.set_grant(Grant("@alice", 2500, 1))
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        u = x.send("kernel")
+        self.assertTrue(x.inspect(u["attempt"]["id"], True)["ok"])
+        self.assertEqual(x.uses, 1)
+        snap = x.dump_state()
+        y = Kernel(tape, StubWorld("ack"))
+        y.load_state(snap)
+        self.assertEqual(y.uses, 1)
+        y.propose(Propose("@alice", 2500))
+        y.ask("human")
+        self.assertEqual(y.send("kernel")["refuse"], Refuse.OVER_CAP.value)
+        y.set_grant(Grant("@alice", 2500, 1))
+        self.assertEqual(y.uses, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
