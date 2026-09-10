@@ -13,21 +13,18 @@ agent  --propose-->  kernel  --apply-->  world (stub | link | xmoney)
                           +-- inspect     (closes Uncertain)
 ```
 
+Same **law** as aioZ money binding. Not the same **factory** (no Linux boot, no 156-step hook, no EXECUTION ledger).
+
 | Layer | Owns | Must not |
 |---|---|---|
 | **Kernel** | grant, Ask, cap, Uncertain ≠ retry, tape | Talk to Stripe/X |
 | **World** | `apply` / `inspect_remote` | Ask or mark Sent |
 | **Face** | CLI / one Allow card | Mint grants |
-| **Bindings** | `payz/world_link.py`, `payz/world_xmoney.py` signatures | Live keys |
+| **Bindings** | signatures only until authorized | Live keys |
 
 ## Risks
 
-R1. closed — identity is `(to, cents, merchant, currency)`.
-R2. closed as design — `set_grant` is a new allowance (uses=0). Session restore is `load_state`.
-R3. closed — inspect(landed=true) increments uses once; reload max(state, tape Sent) does not add a second send.
-R4. closed — human Ask while Uncertain is maybe-double: new attempt id, old Uncertain row kept.
-R5. Live binding temptation — refuse OAuth/keys.
-R6. Growing into aioZ — one verb only.
+R1–R4 closed in tests. R5 held — no OAuth/keys in tree. R6 held — one verb.
 
 ## Schedule
 
@@ -43,9 +40,9 @@ R6. Growing into aioZ — one verb only.
 | T7 | world_link.py + world_xmoney.py signatures | done |
 | T8 | CLI --merchant/--currency; --world drop | done |
 | T9 | Risk pass R3–R4 | done |
-| T10 | Review + stop | todo |
+| T10 | Review + stop | done |
 
 ## Stop
 
-When T0–T10 are `done`, pause the loop.
-Never mark T10 done if a live API call exists.
+T0–T10 done 2026-09-10. PLAN walker paused. No live API in repo.
+Next chapter (not this loop): unittest on Studio, then a separately authorized binding.
