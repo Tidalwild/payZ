@@ -23,9 +23,9 @@ agent  --propose-->  kernel  --apply-->  world (stub | link | xmoney)
 ## Risks
 
 R1. closed — identity is `(to, cents, merchant, currency)`.
-R2. closed as design — `set_grant` is a new allowance (uses=0). Session restore is `load_state`, which keeps uses and lifts them to tape Sent if state was short.
-R3. inspect(landed=true) increments uses and writes Sent; reload must not allow a second send.
-R4. No maybe-double Ask verb.
+R2. closed as design — `set_grant` is a new allowance (uses=0). Session restore is `load_state`.
+R3. closed — inspect(landed=true) increments uses once; reload max(state, tape Sent) does not add a second send.
+R4. closed — human Ask while Uncertain is maybe-double: new attempt id, old Uncertain row kept.
 R5. Live binding temptation — refuse OAuth/keys.
 R6. Growing into aioZ — one verb only.
 
@@ -42,7 +42,7 @@ R6. Growing into aioZ — one verb only.
 | T6 | maybe-double Ask opens a new attempt id | done |
 | T7 | world_link.py + world_xmoney.py signatures | done |
 | T8 | CLI --merchant/--currency; --world drop | done |
-| T9 | Risk pass R3–R4 | todo |
+| T9 | Risk pass R3–R4 | done |
 | T10 | Review + stop | todo |
 
 ## Stop
