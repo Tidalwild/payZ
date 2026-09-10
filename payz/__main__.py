@@ -39,6 +39,8 @@ def main() -> None:
     pr = sub.add_parser("propose")
     pr.add_argument("--to", required=True)
     pr.add_argument("--cents", type=int, required=True)
+    pr.add_argument("--merchant", default="")
+    pr.add_argument("--currency", default="USD")
 
     sub.add_parser("ask")
     sub.add_parser("send")
@@ -57,7 +59,9 @@ def main() -> None:
         return
     out = {"ok": False, "note": "unknown"}
     if args.cmd == "propose":
-        out = k.propose(Propose(args.to, args.cents))
+        out = k.propose(
+            Propose(args.to, args.cents, merchant=args.merchant, currency=args.currency)
+        )
     elif args.cmd == "ask":
         out = k.ask("human")
     elif args.cmd == "send":
