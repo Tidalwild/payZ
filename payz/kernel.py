@@ -83,6 +83,7 @@ class Kernel:
                     self._n = max(self._n, row["id"])
 
     def set_grant(self, grant: Grant) -> None:
+        """New grant. Resets uses. Does not recount old tape."""
         self.grant = grant
         self.uses = 0
         self.asked = False
@@ -188,6 +189,22 @@ class Kernel:
             self.proposal = None
         self.asked = bool(raw.get("asked"))
         self.uses = int(raw.get("uses") or 0)
+        self._sync_uses_from_tape()
+
+    def _landed_for_grant(self) -> int:
+        if self.grant is None:
+            return 0
+        return sum(
+            1
+            for a in self.attempts
+            if a.outcome == Outcome.SENT and a.to == self.grant.to
+        )
+
+    def _sync_uses_from_tape(self) -> None:
+        """Session restore only. Never called from set_grant."""
+        landed = self._landed_for_grant()
+        if landed > self.uses:
+            self.uses = landed
 
     def _same_pay(self, a: Attempt, p: Propose) -> bool:
         return (
