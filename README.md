@@ -1,27 +1,25 @@
 # payZ
 
-**Mini aioZ. One verb: `pay.send`.**
+Independent spend gate. One verb: `pay.send`.
 
-The model may propose. The kernel disposes. Lost ACK is **Uncertain**, not a second send.
-Failed tries stay on the tape. No live X Money, no provider, no aioZ merge.
-
-This is a **seat**, not a fork of [aioZ](https://github.com/Tidalwild/aioZ). Same law, ~200 lines, stub ledger.
+The model proposes. The kernel disposes. Lost ACK is **Uncertain**, not a second charge.
+Predicted first rail: Grok Bot + Stripe Link (per-tx Ask, one-use card). X Money agent API is not published.
+No live Link, no live X Money, no aioZ merge.
 
 ```
-propose → Ask → dispose → ACK | Uncertain
-retry only if inspect says not applied, or a new Ask for maybe-double
+propose → Ask → dispose → ACK | Uncertain | NotSent | Refused
+retry only if inspect says not landed, or a new human Ask for maybe-double
 ```
 
 ```bash
 python3 -m payz grant --to @alice --cents 2500 --uses 1
 python3 -m payz propose --to @alice --cents 2500
-python3 -m payz ask          # you, not the model
-python3 -m payz send         # may return Uncertain
-python3 -m payz inspect
+python3 -m payz ask
+python3 -m payz send
+python3 -m payz inspect --id 1 --landed no
 python3 -m payz log
+python3 -m unittest discover -s tests -v
 ```
 
-`python3 -m unittest discover -s tests -v`
-
-**Not in this repo:** X Money API, Stripe, aioZ `decision.rs`, canvas, soul, Blender.
-When a real pay API exists, it is a **binding** under this kernel — it does not replace it.
+Plan and schedule: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
+Bindings `payz/world_link.py` and `payz/world_xmoney.py` are signatures only.
