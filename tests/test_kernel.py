@@ -41,20 +41,39 @@ class KernelTests(unittest.TestCase):
     def test_uncertain_blocks_retry_until_inspect_not_landed(self):
         x = k("drop")
         x.set_grant(Grant("@alice", 2500, 3))
-        x.propose(Propose("@alice", 2500))
+        x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
         x.ask("human")
         u = x.send("kernel")
         self.assertEqual(u["attempt"]["outcome"], Outcome.UNCERTAIN.value)
-        x.propose(Propose("@alice", 2500))
+        x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
         x.ask("human")
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
         self.assertTrue(x.inspect(u["attempt"]["id"], False)["ok"])
-        x.propose(Propose("@alice", 2500))
+        x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
         x.ask("human")
         x.world.mode = "ack"
         sent = x.send("kernel")
         self.assertEqual(sent["attempt"]["outcome"], Outcome.SENT.value)
         self.assertEqual(len(x.log()), 2)
+
+    def test_different_merchant_or_currency_is_not_the_same_pay(self):
+        x = k("drop")
+        x.set_grant(Grant("@alice", 2500, 5))
+        x.propose(Propose("@alice", 2500, merchant="shop-a", currency="USD"))
+        x.ask("human")
+        first = x.send("kernel")
+        self.assertEqual(first["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        x.propose(Propose("@alice", 2500, merchant="shop-b", currency="USD"))
+        x.ask("human")
+        second = x.send("kernel")
+        self.assertEqual(second["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        x.propose(Propose("@alice", 2500, merchant="shop-a", currency="EUR"))
+        x.ask("human")
+        third = x.send("kernel")
+        self.assertEqual(third["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        x.propose(Propose("@alice", 2500, merchant="shop-a", currency="USD"))
+        x.ask("human")
+        self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
 
 
 if __name__ == "__main__":
