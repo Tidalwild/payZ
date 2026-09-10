@@ -36,6 +36,8 @@ class Grant:
 class Propose:
     to: str
     cents: int
+    merchant: str = ""
+    currency: str = "USD"
     by: str = "model"
 
 
@@ -46,11 +48,22 @@ class Attempt:
     cents: int
     outcome: Outcome
     note: str
+    merchant: str = ""
+    currency: str = "USD"
     at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
+def _attempt_from_row(row: dict[str, Any]) -> Attempt:
+    row = dict(row)
+    row.setdefault("merchant", "")
+    row.setdefault("currency", "USD")
+    if isinstance(row.get("outcome"), str):
+        row["outcome"] = Outcome(row["outcome"])
+    return Attempt(**row)
+
+
 class Kernel:
-    """In-process disposer. Tape is jsonl. World is injected (stub or later X)."""
+    """In-process disposer. Tape is jsonl. World is injected."""
 
     def __init__(self, tape: Path, world):
         self.tape = Path(tape)
@@ -66,7 +79,7 @@ class Kernel:
             for line in self.tape.read_text().splitlines():
                 if line.strip():
                     row = json.loads(line)
-                    self.attempts.append(Attempt(**row))
+                    self.attempts.append(_attempt_from_row(row))
                     self._n = max(self._n, row["id"])
 
     def set_grant(self, grant: Grant) -> None:
@@ -117,13 +130,19 @@ class Kernel:
             self.asked = False
         else:
             outcome, note = Outcome.UNCERTAIN, "no ack"
-            # keep ask spent; binding held — retry blocked until inspect
-        att = Attempt(id=self._n, to=p.to, cents=p.cents, outcome=outcome, note=note)
+        att = Attempt(
+            id=self._n,
+            to=p.to,
+            cents=p.cents,
+            merchant=p.merchant,
+            currency=p.currency,
+            outcome=outcome,
+            note=note,
+        )
         self._append(att)
         return {"ok": outcome != Outcome.REFUSED, "attempt": asdict(att)}
 
     def inspect(self, attempt_id: int, landed: Optional[bool]) -> dict[str, Any]:
-        """Human/oracle: did this attempt land? Closes Uncertain without sending."""
         for i, a in enumerate(self.attempts):
             if a.id != attempt_id:
                 continue
@@ -160,13 +179,27 @@ class Kernel:
         g = raw.get("grant")
         self.grant = Grant(**g) if g else None
         p = raw.get("proposal")
-        self.proposal = Propose(**p) if p else None
+        if p:
+            p = dict(p)
+            p.setdefault("merchant", "")
+            p.setdefault("currency", "USD")
+            self.proposal = Propose(**p)
+        else:
+            self.proposal = None
         self.asked = bool(raw.get("asked"))
         self.uses = int(raw.get("uses") or 0)
 
+    def _same_pay(self, a: Attempt, p: Propose) -> bool:
+        return (
+            a.to == p.to
+            and a.cents == p.cents
+            and a.merchant == p.merchant
+            and a.currency == p.currency
+        )
+
     def _open_uncertain(self, p: Propose) -> bool:
         return any(
-            a.outcome == Outcome.UNCERTAIN and a.to == p.to and a.cents == p.cents
+            a.outcome == Outcome.UNCERTAIN and self._same_pay(a, p)
             for a in self.attempts
         )
 
