@@ -4,6 +4,8 @@ from pathlib import Path
 
 from payz.kernel import Grant, Kernel, Outcome, Propose, Refuse
 from payz.world import StubWorld
+from payz.world_link import LinkWorld
+from payz.world_xmoney import XMoneyWorld
 
 
 def k(mode="ack") -> Kernel:
@@ -38,7 +40,7 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OVER_CAP.value)
         self.assertEqual(x.log(), [])
 
-    def test_uncertain_blocks_retry_until_new_ask_or_inspect(self):
+    def test_uncertain_blocks_retry_until_remote_or_new_ask(self):
         x = k("drop")
         x.set_grant(Grant("@alice", 2500, 3))
         x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
@@ -46,13 +48,16 @@ class KernelTests(unittest.TestCase):
         u = x.send("kernel")
         self.assertEqual(u["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
+        self.assertEqual(x.inspect(u["attempt"]["id"])["error"], "still unknown")
         x.ask("human")
         second = x.send("kernel")
         self.assertEqual(second["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertNotEqual(second["attempt"]["id"], u["attempt"]["id"])
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OPEN_UNCERTAIN.value)
-        self.assertTrue(x.inspect(u["attempt"]["id"], False)["ok"])
-        self.assertTrue(x.inspect(second["attempt"]["id"], False)["ok"])
+        x.world.settle(u["attempt"]["id"], False)
+        x.world.settle(second["attempt"]["id"], False)
+        self.assertTrue(x.inspect(u["attempt"]["id"])["ok"])
+        self.assertTrue(x.inspect(second["attempt"]["id"])["ok"])
         x.propose(Propose("@alice", 2500, merchant="link:shop", currency="USD"))
         x.ask("human")
         x.world.mode = "ack"
@@ -77,13 +82,15 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(rows[0]["outcome"], Outcome.UNCERTAIN.value)
         self.assertEqual(rows[1]["outcome"], Outcome.UNCERTAIN.value)
 
-    def test_inspect_landed_does_not_double_count_uses(self):
+    def test_inspect_landed_comes_from_remote_not_argument(self):
         x = k("drop")
         x.set_grant(Grant("@alice", 2500, 1))
         x.propose(Propose("@alice", 2500))
         x.ask("human")
         u = x.send("kernel")
-        self.assertTrue(x.inspect(u["attempt"]["id"], True)["ok"])
+        self.assertEqual(x.inspect(u["attempt"]["id"])["error"], "still unknown")
+        x.world.settle(u["attempt"]["id"], True)
+        self.assertTrue(x.inspect(u["attempt"]["id"])["ok"])
         self.assertEqual(x.uses, 1)
         x.load_state(x.dump_state())
         self.assertEqual(x.uses, 1)
@@ -91,6 +98,33 @@ class KernelTests(unittest.TestCase):
         x.ask("human")
         self.assertEqual(x.send("kernel")["refuse"], Refuse.OVER_CAP.value)
         self.assertEqual(x.uses, 1)
+
+    def test_inspect_rejects_human_landed_kwarg(self):
+        x = k("drop")
+        x.set_grant(Grant("@alice", 2500, 1))
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        u = x.send("kernel")
+        with self.assertRaises(TypeError):
+            x.inspect(u["attempt"]["id"], False)  # type: ignore[misc]
+
+    def test_unauthorized_rail_leaves_uncertain(self):
+        d = Path(tempfile.mkdtemp())
+        x = Kernel(d / "tape.jsonl", LinkWorld())
+        x.set_grant(Grant("@alice", 2500, 1))
+        x.propose(Propose("@alice", 2500))
+        x.ask("human")
+        with self.assertRaises(NotImplementedError):
+            x.send("kernel")
+        y = Kernel(d / "tape2.jsonl", StubWorld("drop"))
+        y.set_grant(Grant("@alice", 2500, 1))
+        y.propose(Propose("@alice", 2500))
+        y.ask("human")
+        u = y.send("kernel")
+        y.world = XMoneyWorld()
+        out = y.inspect(u["attempt"]["id"])
+        self.assertEqual(out["error"], "rail_unauthorized")
+        self.assertEqual(y.log()[0]["outcome"], Outcome.UNCERTAIN.value)
 
     def test_different_merchant_or_currency_is_not_the_same_pay(self):
         x = k("drop")
@@ -138,7 +172,8 @@ class KernelTests(unittest.TestCase):
         x.propose(Propose("@alice", 2500))
         x.ask("human")
         u = x.send("kernel")
-        self.assertTrue(x.inspect(u["attempt"]["id"], True)["ok"])
+        x.world.settle(u["attempt"]["id"], True)
+        self.assertTrue(x.inspect(u["attempt"]["id"])["ok"])
         self.assertEqual(x.uses, 1)
         snap = x.dump_state()
         y = Kernel(tape, StubWorld("ack"))
