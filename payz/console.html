@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>payZ console</title>
+<style>
+  body { font: 16px/1.4 system-ui; max-width: 40rem; margin: 2rem auto; color: #222; }
+  label, button { display: block; margin: .6rem 0; }
+  input { width: 100%; padding: .4rem; }
+  pre { background: #f4f4f4; padding: .8rem; overflow: auto; }
+  .warn { color: #8a1f1f; }
+</style>
+<h1>payZ console</h1>
+<p>One door. Human Allow = Ask + send inside this process. Agent may only propose.</p>
+<p class="warn">Stub rail. No X Money, no Stripe. This does not freeze an X Card.</p>
+<form id="grant">
+  <label>to <input name="to" value="@alice"></label>
+  <label>cents <input name="cents" type="number" value="2500"></label>
+  <label>uses <input name="uses" type="number" value="1"></label>
+  <button>grant (human)</button>
+</form>
+<form id="propose">
+  <label>to <input name="to" value="@alice"></label>
+  <label>cents <input name="cents" type="number" value="2500"></label>
+  <label>merchant <input name="merchant"></label>
+  <label>currency <input name="currency" value="USD"></label>
+  <button>propose (human)</button>
+</form>
+<button id="allow">Allow (human Ask + kernel send)</button>
+<button id="refresh">refresh</button>
+<pre id="out">loading</pre>
+<script>
+const human = localStorage.getItem("payz_human") || "";
+async function api(path, body, seat) {
+  const r = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      "content-type": "application/json",
+      "x-payz-seat": seat || "human",
+      "x-payz-token": human
+    },
+    body: body ? JSON.stringify(body) : null
+  });
+  const t = await r.text();
+  try { return JSON.parse(t); } catch { return { raw: t, status: r.status }; }
+}
+async function show() {
+  document.getElementById("out").textContent = JSON.stringify(await api("/v1/state"), null, 2);
+}
+document.getElementById("grant").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  await api("/v1/grant", { to: f.get("to"), cents: +f.get("cents"), uses: +f.get("uses") });
+  show();
+};
+document.getElementById("propose").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  await api("/v1/propose", {
+    to: f.get("to"), cents: +f.get("cents"),
+    merchant: f.get("merchant"), currency: f.get("currency"), by: "human"
+  });
+  show();
+};
+document.getElementById("allow").onclick = async () => { await api("/v1/allow", {}); show(); };
+document.getElementById("refresh").onclick = show;
+show();
+</script>
