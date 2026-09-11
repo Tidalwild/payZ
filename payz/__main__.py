@@ -48,7 +48,12 @@ def main() -> None:
 
     ins = sub.add_parser("inspect")
     ins.add_argument("--id", type=int, required=True)
-    ins.add_argument("--landed", choices=("yes", "no"), required=True)
+    ins.add_argument(
+        "--simulate-remote",
+        choices=("yes", "no", "unknown"),
+        default=None,
+        help="stub only: set remote truth, then inspect",
+    )
 
     args = p.parse_args()
     k = load(args.world)
@@ -69,7 +74,10 @@ def main() -> None:
     elif args.cmd == "log":
         out = {"ok": True, "attempts": k.log()}
     elif args.cmd == "inspect":
-        out = k.inspect(args.id, args.landed == "yes")
+        if args.simulate_remote is not None and hasattr(k.world, "settle"):
+            flag = {"yes": True, "no": False, "unknown": None}[args.simulate_remote]
+            k.world.settle(args.id, flag)
+        out = k.inspect(args.id)
     save(k)
     print(json.dumps(out, indent=2))
 
