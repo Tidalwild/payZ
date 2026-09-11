@@ -1,4 +1,4 @@
-"""CLI: grant / propose / ask / send / inspect / log."""
+"""CLI + loopback console. Dispose is allow (Ask + kernel send), not a public send."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .console import serve
 from .kernel import Grant, Kernel, Propose
 from .world import StubWorld
 
@@ -29,6 +30,8 @@ def save(k: Kernel) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(prog="payz")
     p.add_argument("--world", default="ack", choices=("ack", "drop", "refuse"))
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8787)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     g = sub.add_parser("grant")
@@ -41,10 +44,12 @@ def main() -> None:
     pr.add_argument("--cents", type=int, required=True)
     pr.add_argument("--merchant", default="")
     pr.add_argument("--currency", default="USD")
+    pr.add_argument("--by", default="human", choices=("human", "model"))
 
     sub.add_parser("ask")
-    sub.add_parser("send")
+    sub.add_parser("allow")
     sub.add_parser("log")
+    sub.add_parser("serve")
 
     ins = sub.add_parser("inspect")
     ins.add_argument("--id", type=int, required=True)
@@ -57,6 +62,9 @@ def main() -> None:
 
     args = p.parse_args()
     k = load(args.world)
+    if args.cmd == "serve":
+        serve(k, host=args.host, port=args.port, save=lambda: save(k))
+        return
     if args.cmd == "grant":
         k.set_grant(Grant(args.to, args.cents, args.uses))
         save(k)
@@ -65,12 +73,23 @@ def main() -> None:
     out = {"ok": False, "note": "unknown"}
     if args.cmd == "propose":
         out = k.propose(
-            Propose(args.to, args.cents, merchant=args.merchant, currency=args.currency)
+            Propose(
+                args.to,
+                args.cents,
+                merchant=args.merchant,
+                currency=args.currency,
+                by=args.by,
+            )
         )
     elif args.cmd == "ask":
         out = k.ask("human")
-    elif args.cmd == "send":
-        out = k.send("kernel")
+    elif args.cmd == "allow":
+        asked = k.ask("human")
+        if not asked.get("ok"):
+            out = asked
+        else:
+            sent = k.send("kernel")
+            out = {"ok": sent.get("ok"), "ask": asked, "send": sent}
     elif args.cmd == "log":
         out = {"ok": True, "attempts": k.log()}
     elif args.cmd == "inspect":
