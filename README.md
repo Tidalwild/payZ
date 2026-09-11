@@ -1,25 +1,23 @@
 # payZ
 
-Independent spend gate. One verb: `pay.send`. One console door.
+Independent spend gate. One door. Link is a World, not a Bot plugin.
 
-Human and agent both enter the console. Only **Allow** (human Ask + kernel send in-process) disposes. There is no public `/v1/send`.
-Stub rail only. No live Link, no live X Money, no aioZ merge. This does not freeze an X Card.
+Human and agent enter the console. Only **Allow** disposes. Agent never calls Link.
 
 ```
-human or agent → propose
-human          → grant / Allow
-kernel         → apply (stub) → Sent | Uncertain | NotSent | Refused
+agent → propose
+human → grant / Allow
+kernel → Link spend-request create  → Uncertain
+human → tap Link app
+kernel → retrieve = inspect_remote → Sent | NotSent | still unknown
 ```
 
 ```bash
-python3 -m payz serve          # http://127.0.0.1:8787
-python3 -m payz grant --to @alice --cents 2500 --uses 1
-python3 -m payz propose --to @alice --cents 2500 --by model
-python3 -m payz allow
+python3 -m payz --world link serve
 python3 -m unittest discover -s tests -v
 ```
 
-Agent HTTP: `X-PayZ-Seat: agent` + token from `~/.payz/agent.token` → `/v1/propose` only.
-Human HTTP: `X-PayZ-Seat: human` + `~/.payz/human.token` → grant / propose / allow / inspect.
+Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin on the Bot.
+`--world link` is a recording rail (no money). `--world link-live` + `PAYZ_LINK_LIVE=1` runs link-cli on the kernel machine only.
 
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
