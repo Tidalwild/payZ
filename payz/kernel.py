@@ -97,8 +97,8 @@ class Kernel:
         return {"ok": True, "proposal": asdict(p), "next": "ask"}
 
     def ask(self, who: str) -> dict[str, Any]:
-        if who == "model":
-            return self._refuse(Refuse.MODEL_DISPOSE, "model cannot Ask")
+        if who != "human":
+            return self._refuse(Refuse.MODEL_DISPOSE, "only a human may Ask")
         if self.proposal is None:
             return self._refuse(Refuse.NO_ASK, "nothing proposed")
         pending = self._open_uncertain(self.proposal)
@@ -107,7 +107,7 @@ class Kernel:
         out: dict[str, Any] = {
             "ok": True,
             "asked": asdict(self.proposal),
-            "next": "send",
+            "next": "allow",
         }
         if pending:
             out["maybe_double"] = True
@@ -115,8 +115,8 @@ class Kernel:
         return out
 
     def send(self, who: str = "kernel") -> dict[str, Any]:
-        if who == "model":
-            return self._refuse(Refuse.MODEL_DISPOSE, "model cannot dispose")
+        if who != "kernel":
+            return self._refuse(Refuse.MODEL_DISPOSE, "only the kernel process may dispose")
         if self.grant is None:
             return self._refuse(Refuse.NO_GRANT, "no grant")
         if self.proposal is None or not self.asked:
