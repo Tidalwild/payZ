@@ -1,0 +1,43 @@
+# Grok Bot + Link through payZ
+
+Official Grok Bot + Link plugin **bypasses** this kernel. To use the path:
+
+1. Do **not** add the Link plugin on the Bot.
+2. Run payZ as the only process that may call Link.
+
+```bash
+python3 -m payz --world link serve
+```
+
+## Agent (Bot) may only propose
+
+```
+POST http://127.0.0.1:8787/v1/propose
+X-PayZ-Seat: agent
+X-PayZ-Token: <~/.payz/agent.token>
+{"to":"starlink.com","cents":8000,"merchant":"starlink.com","currency":"USD"}
+```
+
+No `/v1/allow`. No `link-cli`. No Stripe key in the Bot computer.
+
+## Human Allow
+
+```bash
+python3 -m payz --world link grant --to starlink.com --cents 8000 --uses 1
+python3 -m payz --world link allow
+```
+
+`--world link` creates a recording spend request and returns **Uncertain**.
+That matches live Link: the user still taps the Link app.
+
+`--world link-live` plus `PAYZ_LINK_LIVE=1` runs `link-cli spend-request create --request-approval`.
+Card data must not enter the model.
+
+## After Allow
+
+```bash
+python3 -m payz --world link inspect --id 1
+python3 -m payz --world link inspect --id 1 --link-status succeeded
+```
+
+`pending_approval` / `approved` stay Uncertain. `succeeded` → Sent. `denied` / `expired` / `canceled` / `failed` → NotSent.
