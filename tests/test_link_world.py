@@ -1,0 +1,87 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from payz.console import Console
+from payz.kernel import Grant, Kernel, Outcome, Propose, Refuse
+from payz.world_link import LinkWorld, status_to_landed
+
+
+def box():
+    d = Path(tempfile.mkdtemp())
+    w = LinkWorld(live=False, map_path=d / "map.json")
+    k = Kernel(d / "tape.jsonl", w)
+    return k, w
+
+
+class LinkPathTests(unittest.TestCase):
+    def test_allow_is_uncertain_until_retrieve(self):
+        k, w = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(Propose("starlink.com", 8000, merchant="starlink.com"))
+        k.ask("human")
+        out = k.send("kernel")
+        self.assertEqual(out["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        self.assertIn(1, w.by_attempt)
+
+    def test_agent_retry_blocked_while_uncertain(self):
+        k, _ = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(Propose("starlink.com", 8000, merchant="starlink.com"))
+        k.ask("human")
+        k.send("kernel")
+        again = k.send("kernel")
+        self.assertEqual(again["refuse"], Refuse.OPEN_UNCERTAIN.value)
+
+    def test_inspect_succeeded_closes_sent(self):
+        k, w = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(Propose("starlink.com", 8000, merchant="starlink.com"))
+        k.ask("human")
+        k.send("kernel")
+        w.set_status(1, "succeeded")
+        out = k.inspect(1)
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["attempt"]["outcome"], Outcome.SENT.value)
+
+    def test_inspect_denied_closes_not_sent(self):
+        k, w = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(Propose("starlink.com", 8000, merchant="starlink.com"))
+        k.ask("human")
+        k.send("kernel")
+        w.set_status(1, "denied")
+        out = k.inspect(1)
+        self.assertEqual(out["attempt"]["outcome"], Outcome.NOT_SENT.value)
+
+    def test_inspect_pending_stays_unknown(self):
+        k, _ = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(Propose("starlink.com", 8000, merchant="starlink.com"))
+        k.ask("human")
+        k.send("kernel")
+        out = k.inspect(1)
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["error"], "still unknown")
+
+    def test_approved_is_still_unknown_by_default(self):
+        self.assertIsNone(status_to_landed("approved", False))
+        self.assertTrue(status_to_landed("approved", True))
+        self.assertTrue(status_to_landed("succeeded", False))
+
+    def test_console_agent_cannot_create_link_request(self):
+        k, w = box()
+        c = Console(k, "H", "A")
+        c.handle("POST", "/v1/grant", "human", {"to": "starlink.com", "cents": 8000, "uses": 1})
+        c.handle("POST", "/v1/propose", "agent", {"to": "starlink.com", "cents": 8000, "merchant": "starlink.com"})
+        code, out = c.handle("POST", "/v1/allow", "agent", {})
+        self.assertEqual(code, 403)
+        self.assertEqual(w.by_attempt, {})
+        code, out = c.handle("POST", "/v1/allow", "human", {})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["send"]["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        self.assertEqual(len(w.by_attempt), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
