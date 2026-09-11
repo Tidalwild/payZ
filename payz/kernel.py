@@ -155,19 +155,28 @@ class Kernel:
         self._append(att)
         return {"ok": outcome != Outcome.REFUSED, "attempt": asdict(att)}
 
-    def inspect(self, attempt_id: int, landed: Optional[bool]) -> dict[str, Any]:
+    def inspect(self, attempt_id: int) -> dict[str, Any]:
+        """Close Uncertain only from world.inspect_remote. No human landed flag."""
         for i, a in enumerate(self.attempts):
             if a.id != attempt_id:
                 continue
             if a.outcome != Outcome.UNCERTAIN:
                 return {"ok": False, "error": "not Uncertain"}
+            try:
+                landed = self.world.inspect_remote(attempt_id)
+            except NotImplementedError:
+                return {
+                    "ok": False,
+                    "error": "rail_unauthorized",
+                    "note": "inspect_remote not implemented; Uncertain stays",
+                }
             if landed is True:
                 a.outcome = Outcome.SENT
-                a.note = "inspected landed"
+                a.note = "remote landed"
                 self.uses += 1
             elif landed is False:
                 a.outcome = Outcome.NOT_SENT
-                a.note = "inspected not landed"
+                a.note = "remote not landed"
             else:
                 return {"ok": False, "error": "still unknown"}
             self.attempts[i] = a
@@ -229,8 +238,6 @@ class Kernel:
         )
 
     def _open_uncertain(self, p: Propose) -> bool:
-        # Block only Uncertains created after the most recent human Ask.
-        # A fresh Ask (maybe-double) sets _last_ask_n so prior Uncertains no longer block.
         return any(
             a.outcome == Outcome.UNCERTAIN
             and self._same_pay(a, p)
