@@ -1,27 +1,25 @@
 # payZ
 
-Independent spend gate. One verb: `pay.send`.
+Independent spend gate. One verb: `pay.send`. One console door.
 
-The model proposes. The kernel disposes. Lost ACK is **Uncertain**, not a second charge.
-Inspect asks the **world**, not the human. Predicted first rail: Stripe Link spendRequests retrieve.
-X Money agent API is not published. No live Link, no live X Money, no aioZ merge.
+Human and agent both enter the console. Only **Allow** (human Ask + kernel send in-process) disposes. There is no public `/v1/send`.
+Stub rail only. No live Link, no live X Money, no aioZ merge. This does not freeze an X Card.
 
 ```
-propose → Ask → dispose → ACK | Uncertain | NotSent | Refused
-retry only if inspect_remote says not landed, or a new human Ask for maybe-double
+human or agent → propose
+human          → grant / Allow
+kernel         → apply (stub) → Sent | Uncertain | NotSent | Refused
 ```
 
 ```bash
+python3 -m payz serve          # http://127.0.0.1:8787
 python3 -m payz grant --to @alice --cents 2500 --uses 1
-python3 -m payz propose --to @alice --cents 2500
-python3 -m payz ask
-python3 -m payz send
-python3 -m payz inspect --id 1
-python3 -m payz log
+python3 -m payz propose --to @alice --cents 2500 --by model
+python3 -m payz allow
 python3 -m unittest discover -s tests -v
 ```
 
-`--simulate-remote yes|no` on inspect is stub-harness only.
+Agent HTTP: `X-PayZ-Seat: agent` + token from `~/.payz/agent.token` → `/v1/propose` only.
+Human HTTP: `X-PayZ-Seat: human` + `~/.payz/human.token` → grant / propose / allow / inspect.
 
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
-Bindings `payz/world_link.py` and `payz/world_xmoney.py` are signatures only.
