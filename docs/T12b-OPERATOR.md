@@ -66,9 +66,14 @@ While Uncertain is open for the same pay, another send refuses `open_uncertain`.
 ## Automated path
 
 ```bash
+# In-process status map (M1)
 python3 scripts/t12b_recording_rail.py
+# HTTP serve smoke on ephemeral port (M5) — propose → Allow → inspect → Sent|NotSent
+python3 scripts/t12b_http_smoke.py
 python3 -m unittest discover -s tests -v
 ```
+
+HTTP inspect on the recording rail accepts optional `link_status` (human seat only), same meaning as CLI `--link-status`. Live Link refuses that field.
 
 ## What this is not
 

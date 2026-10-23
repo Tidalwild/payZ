@@ -112,7 +112,26 @@ class Console:
         if path == "/v1/inspect":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
-            return 200, self.kernel.inspect(int(body.get("id") or 0))
+            aid = int(body.get("id") or 0)
+            # Recording rail only: optional link_status mirrors CLI --link-status.
+            # Never accepted on live LinkWorld (no silent remote mutation).
+            status = body.get("link_status")
+            world = self.kernel.world
+            if status is not None:
+                live = bool(getattr(world, "live", False))
+                if live or not hasattr(world, "set_status"):
+                    return 400, {
+                        "ok": False,
+                        "refuse": "link_status_recording_only",
+                        "note": "link_status is for --world link recording; live uses retrieve",
+                    }
+                world.set_status(aid, str(status))
+                if self.save:
+                    self.save()
+            out = self.kernel.inspect(aid)
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
         if path == "/v1/pocket/bind":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
