@@ -19,3 +19,5 @@ Field order (locked): `attempt_id`, `outcome`, `source`, `being_id`, `machine_id
 Cross-check: `python3 scripts/check_aioz_contract.py` (Studio when aioZ tip includes cite_from_response, e.g. d2beee35).
 
 E2E writer: `python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr [--both]`.
+
+Live kit writers: `scripts/pointer_e2e_export.py --out-dir` and `scripts/t12b_recording_rail.py --out-dir`.

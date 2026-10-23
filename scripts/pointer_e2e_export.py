@@ -144,6 +144,7 @@ def run(out_dir: Path, link_status: str = "succeeded") -> dict:
         _assert_pointer(unc["pointer"], "Uncertain")
         unc_env = {"ok": True, "pointer": unc["pointer"]}
         _write_json(out_dir / "response.uncertain.json", unc_env)
+        _write_json(out_dir / "response.ok_uncertain.json", unc_env)
         _write_json(out_dir / "pointer.uncertain.json", unc["pointer"])
 
         # Settle recording status via inspect (recording-only link_status)
@@ -167,6 +168,13 @@ def run(out_dir: Path, link_status: str = "succeeded") -> dict:
         envelope = {"ok": True, "pointer": ptr_env["pointer"]}
         stem = "sent" if expected == "Sent" else "not_sent"
         _write_json(out_dir / f"response.{stem}.json", envelope)
+        ok_alias = {
+            "sent": "response.ok_sent.json",
+            "not_sent": "response.ok_not_sent.json",
+            "uncertain": "response.ok_uncertain.json",
+        }.get(stem)
+        if ok_alias:
+            _write_json(out_dir / ok_alias, envelope)
         _write_json(out_dir / f"pointer.{stem}.json", ptr_env["pointer"])
         # Canonical name for handoff: pointer.json = closed envelope
         _write_json(out_dir / "pointer.json", envelope)
@@ -211,8 +219,10 @@ def run_both(out_dir: Path) -> dict:
         "pointer.json",
         "pointer.sent.json",
         "response.sent.json",
+        "response.ok_sent.json",
         "pointer.uncertain.json",
         "response.uncertain.json",
+        "response.ok_uncertain.json",
     ):
         src_p = work / name
         if src_p.is_file():
@@ -220,7 +230,11 @@ def run_both(out_dir: Path) -> dict:
     # Prefer closed Sent as canonical pointer.json
     not_sent = run(out_dir / "_not_sent_work", link_status="denied")
     work2 = Path(not_sent["out_dir"])
-    for name in ("pointer.not_sent.json", "response.not_sent.json"):
+    for name in (
+        "pointer.not_sent.json",
+        "response.not_sent.json",
+        "response.ok_not_sent.json",
+    ):
         src_p = work2 / name
         if src_p.is_file():
             shutil.copy2(src_p, out_dir / name)

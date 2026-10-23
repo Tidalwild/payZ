@@ -783,5 +783,62 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertEqual(code, 403)
 
 
+    def test_pending_approval_via_http_pointer_uncertain(self):
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "pending_approval")
+        ad.inspect(aid)
+        via = ad._request("GET", f"/v1/pointer?id={aid}", "human", "H", None)
+        self.assertEqual(via[0], 200)
+        self.assertEqual(via[1]["pointer"]["outcome"], "Uncertain")
+
+    def test_both_kit_script_files_exist(self):
+        import subprocess, sys, tempfile
+        root = Path(__file__).resolve().parents[1]
+        td = Path(tempfile.mkdtemp())
+        p = subprocess.run(
+            [sys.executable, str(root / "scripts" / "pointer_e2e_export.py"),
+             "--out-dir", str(td), "--both"],
+            cwd=str(root), capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        for name in (
+            "pointer.json",
+            "response.sent.json",
+            "response.not_sent.json",
+            "response.uncertain.json",
+            "response.ok_sent.json",
+            "response.ok_not_sent.json",
+            "response.ok_uncertain.json",
+            "pointer.sent.json",
+            "pointer.not_sent.json",
+            "pointer.uncertain.json",
+        ):
+            self.assertTrue((td / name).is_file(), name)
+
+    def test_send_route_forbidden(self):
+        _, _, c, ad = self._box()
+        code, out = c.handle("POST", "/v1/send", "human", {})
+        self.assertEqual(code, 403)
+        self.assertEqual(out.get("refuse"), "no_public_send")
+        code, out = c.handle("POST", "/v1/send", "agent", {})
+        self.assertEqual(code, 403)
+
+    def test_freeze_blocks_allow_uncertain_not_invented(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.freeze_pocket()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        blocked = ad.allow()
+        self.assertFalse(blocked.get("ok"))
+        # no attempt → pointer missing
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": 1})
+        self.assertNotEqual(code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()

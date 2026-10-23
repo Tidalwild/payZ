@@ -28,11 +28,11 @@ Spend judgment layer: propose under cap; human Allow only; Uncertain ≠ retry u
 
 Branch `zephyr/m0-honest-tip` on [PR #1](https://github.com/Tidalwild/payZ/pull/1). **Do not merge to `main` until founder freezes tip** — even when suite is green. M6 aioZ cite lands in Tidalwild/aioZ separately (no payZ import).
 
-Current tip (payZ-side hardening): suite **121** green + `scripts/pointer_e2e_export.py` + `scripts/t12b_recording_rail.py --out-dir` + `scripts/validate_pointer_envelope.py` (--both kit). No merge.
+Current tip (payZ-side hardening): suite **125** green + `scripts/pointer_e2e_export.py` + `scripts/t12b_recording_rail.py --out-dir` + `scripts/validate_pointer_envelope.py` (--both kit). No merge.
 
 ## Rush tip (pointer e2e export)
 
-`scripts/pointer_e2e_export.py` — propose→grant→Allow→inspect→GET `/v1/pointer` → write `pointer.json` envelope for aioZ `cite_from_response` (aioZ #819). `--both` writes Sent+NotSent+Uncertain kit. `t12b_recording_rail.py --out-dir` writes the same kit from the status map. Agent 403 / ResourceWarning / freeze-thaw / pending_approval edges covered. Suite **121**. No merge.
+`scripts/pointer_e2e_export.py` — propose→grant→Allow→inspect→GET `/v1/pointer` → write `pointer.json` envelope for aioZ `cite_from_response` (aioZ #819). `--both` writes Sent+NotSent+Uncertain kit. `t12b_recording_rail.py --out-dir` writes the same kit from the status map. Agent 403 / ResourceWarning / freeze-thaw / pending_approval edges covered. Suite **125**. No merge.
 
 ## Hour tip (payZ-side M6)
 
