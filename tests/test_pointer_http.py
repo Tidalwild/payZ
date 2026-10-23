@@ -482,5 +482,23 @@ class PointerHttpTests(unittest.TestCase):
         self.assertIs(out["ok"], False)
 
 
+    def test_pointer_post_body_id(self):
+        _, _, c, _, aid = self._closed_sent()
+        code, out = c.handle("POST", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertIs(out["ok"], True)
+        self.assertEqual(list(out["pointer"].keys()), list(POINTER_FIELDS))
+        self.assertEqual(out["pointer"]["outcome"], "Sent")
+
+    def test_pointer_human_token_agent_seat_403(self):
+        """Declared agent seat with human token → no_seat (seat() mismatch)."""
+        human, agent, c, ad, aid = self._closed_sent()
+        # seat() requires token+declared pair; human token + agent declared → None
+        self.assertIsNone(c.seat(human, "agent"))
+        code, out = c.handle("GET", "/v1/pointer", None, {"id": aid})
+        self.assertEqual(code, 401)
+        self.assertEqual(out["refuse"], "no_seat")
+
+
 if __name__ == "__main__":
     unittest.main()
