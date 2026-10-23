@@ -100,5 +100,33 @@ class T12bRecordingTests(unittest.TestCase):
         self.assertEqual(again["refuse"], Refuse.OPEN_UNCERTAIN.value)
 
 
+    def test_recording_rail_out_dir(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        td = Path(tempfile.mkdtemp())
+        p = subprocess.run(
+            [sys.executable, str(root / "scripts" / "t12b_recording_rail.py"), "--out-dir", str(td)],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertTrue(out["ok"])
+        self.assertTrue((td / "response.sent.json").is_file())
+        self.assertTrue((td / "response.not_sent.json").is_file())
+        self.assertTrue((td / "response.uncertain.json").is_file())
+        self.assertTrue((td / "pointer.json").is_file())
+        env = json.loads((td / "pointer.json").read_text())
+        self.assertEqual(env["pointer"]["outcome"], "Sent")
+        self.assertEqual(env["pointer"]["source"], "payZ")
+
+
 if __name__ == "__main__":
     unittest.main()

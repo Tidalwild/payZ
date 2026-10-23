@@ -28,7 +28,7 @@ from payz.kernel import Grant, Kernel, Outcome, Propose
 from payz.world_link import LinkWorld
 
 
-def run() -> dict:
+def run(out_dir: Path | None = None) -> dict:
     d = Path(tempfile.mkdtemp())
     world = LinkWorld(live=False, map_path=d / "map.json")
     kernel = Kernel(d / "tape.jsonl", world)
@@ -105,9 +105,42 @@ def run() -> dict:
             "pending_approval|approved": "Uncertain (still unknown)",
         },
     }
+    if out_dir is not None:
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        files = []
+        for row in results:
+            stem = {
+                "Sent": "sent",
+                "NotSent": "not_sent",
+                "Uncertain": "uncertain",
+            }[row["outcome"]]
+            # first of each outcome wins the canonical name
+            env = {"ok": True, "pointer": row["pointer"]}
+            name = f"response.{stem}.json"
+            path = out_dir / name
+            if not path.exists():
+                path.write_text(json.dumps(env, indent=2, ensure_ascii=False) + "\n")
+                files.append(name)
+            # also per-attempt
+            per = out_dir / f"attempt_{row['attempt_id']}.{stem}.json"
+            per.write_text(json.dumps(env, indent=2, ensure_ascii=False) + "\n")
+            files.append(per.name)
+        # canonical Sent envelope if present
+        sent = out_dir / "response.sent.json"
+        if sent.is_file():
+            (out_dir / "pointer.json").write_text(sent.read_text())
+            files.append("pointer.json")
+        report["out_dir"] = str(out_dir.resolve())
+        report["files"] = sorted(set(files))
     print(json.dumps(report, indent=2))
     return report
 
 
 if __name__ == "__main__":
-    run()
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out-dir", default=None, help="write {ok,pointer} envelopes per outcome")
+    args = ap.parse_args()
+    run(Path(args.out_dir) if args.out_dir else None)
