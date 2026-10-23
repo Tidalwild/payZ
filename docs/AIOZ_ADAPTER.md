@@ -54,3 +54,5 @@ Golden fixtures: `fixtures/ledger_pointer.sent.json` (+ `not_sent`, `uncertain`)
 python3 -m unittest tests.test_aioz_adapter -v
 python3 scripts/t12b_recording_rail.py
 ```
+
+Sibling cite recipe (no import): [AIOZ_CITE.md](AIOZ_CITE.md).

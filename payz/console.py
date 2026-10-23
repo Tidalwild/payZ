@@ -49,7 +49,6 @@ class Console:
             return "agent"
         return None
 
-
     def _pointer(self, seat: Optional[str], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Export LedgerPointer JSON for aioZ cite. Human only; no aioZ import."""
         if seat is None:

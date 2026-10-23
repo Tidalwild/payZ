@@ -271,5 +271,82 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(out["pointer"]["outcome"], "NotSent")
 
 
+    def test_seat_token_mismatch_no_pointer(self):
+        _, _, c, ad, aid = self._closed_sent()
+        code, out = c.handle("GET", "/v1/pointer", None, {"id": aid})
+        self.assertEqual(code, 401)
+        self.assertEqual(c.seat("A", "model"), "agent")
+        code, out = c.handle("POST", "/v1/pointer", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+
+    def test_fixture_key_order_matches_adapter_doc(self):
+        order = [
+            "attempt_id",
+            "outcome",
+            "source",
+            "being_id",
+            "machine_id",
+            "to",
+            "cents",
+            "note",
+        ]
+        for name in (
+            "ledger_pointer.sent.json",
+            "ledger_pointer.not_sent.json",
+            "ledger_pointer.uncertain.json",
+        ):
+            text = (FIXTURES / name).read_text()
+            self.assertTrue(text.endswith("\n"))
+            # preserve insertion order from file
+            raw = json.loads(text)
+            self.assertEqual(list(raw.keys()), order)
+
+
+    def test_aioz_payz_cite_schema_contract(self):
+        """Field/type contract vs aioZ fixtures/payz_cite when sibling tree is present."""
+        candidates = [
+            Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/fixtures/payz_cite"),
+            Path(__file__).resolve().parents[2] / "aioZ-wt" / "payz-ledger-cite-v0" / "fixtures" / "payz_cite",
+            Path.home() / "aioZ-wt" / "payz-ledger-cite-v0" / "fixtures" / "payz_cite",
+        ]
+        aioz = next((p for p in candidates if p.is_dir()), None)
+        if aioz is None:
+            self.skipTest("aioZ payz_cite fixtures not on this machine")
+
+        def keys_types(doc: dict) -> dict:
+            return {k: type(v).__name__ for k, v in doc.items()}
+
+        # sent must match byte-for-byte semantic equality (aioZ copied AIOZ_ADAPTER example)
+        pay_sent = json.loads((FIXTURES / "ledger_pointer.sent.json").read_text())
+        aio_sent = json.loads((aioz / "pointer.sent.json").read_text())
+        self.assertEqual(pay_sent, aio_sent)
+
+        pairs = [
+            ("ledger_pointer.sent.json", "pointer.sent.json"),
+            ("ledger_pointer.not_sent.json", "pointer.notsent.json"),
+            ("ledger_pointer.uncertain.json", "pointer.uncertain.json"),
+        ]
+        for ours, theirs in pairs:
+            a = json.loads((FIXTURES / ours).read_text())
+            b = json.loads((aioz / theirs).read_text())
+            self.assertEqual(set(a), set(b), msg=f"key drift {ours} vs {theirs}")
+            self.assertEqual(keys_types(a), keys_types(b), msg=f"type drift {ours} vs {theirs}")
+            self.assertEqual(a["source"], "payZ")
+            self.assertEqual(b["source"], "payZ")
+            self.assertEqual(a["outcome"], b["outcome"])
+            self.assertIsInstance(a["attempt_id"], int)
+            self.assertIsInstance(a["cents"], int)
+            self.assertIsInstance(a["outcome"], str)
+            self.assertIsInstance(a["note"], str)
+
+        # HTTP wrapper shapes aioZ expects from /v1/pointer
+        ok = json.loads((FIXTURES / "response.ok_sent.json").read_text())
+        aio_ok = json.loads((aioz / "response.ok_sent.json").read_text())
+        self.assertEqual(ok, aio_ok)
+        bad = json.loads((FIXTURES / "response.not_ok.json").read_text())
+        aio_bad = json.loads((aioz / "response.not_ok.json").read_text())
+        self.assertEqual(bad, aio_bad)
+
+
 if __name__ == "__main__":
     unittest.main()
