@@ -82,6 +82,52 @@ class LinkPathTests(unittest.TestCase):
         self.assertEqual(out["send"]["attempt"]["outcome"], Outcome.UNCERTAIN.value)
         self.assertEqual(len(w.by_attempt), 1)
 
+    def test_rail_exception_stays_uncertain_not_not_sent(self):
+        k, w = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(Propose("starlink.com", 8000, merchant="starlink.com"))
+        k.ask("human")
+
+        def boom(*_a, **_k):
+            raise TimeoutError("link create timed out")
+
+        w.rec.create = boom  # type: ignore[method-assign]
+        out = k.send("kernel")
+        self.assertEqual(out["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        self.assertNotEqual(out["attempt"]["outcome"], Outcome.NOT_SENT.value)
+        self.assertIn("timed out", w.last_error)
+
+    def test_apply_carries_merchant_and_currency(self):
+        k, w = box()
+        k.set_grant(Grant("starlink.com", 8000, 1))
+        k.propose(
+            Propose(
+                "starlink.com",
+                8000,
+                merchant="Starlink Shop",
+                currency="EUR",
+            )
+        )
+        k.ask("human")
+        k.send("kernel")
+        rid = w.by_attempt[1]
+        req = w.rec.retrieve(rid)
+        self.assertEqual(req["merchant_name"], "Starlink Shop")
+        self.assertEqual(req["currency"], "eur")
+
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_recording_status_persists_across_reload(tmp_path):
+    """CLI loads a fresh LinkWorld per process; map must carry req status."""
+    map_path = tmp_path / "map.json"
+    w = LinkWorld(live=False, map_path=map_path)
+    rid = w.rec.create("starlink.com", 500, "USD", "t")
+    w.by_attempt[1] = rid
+    w._save()
+    w.set_status(1, "succeeded")
+    w2 = LinkWorld(live=False, map_path=map_path)
+    assert w2.by_attempt[1] == rid
+    assert w2.inspect_remote(1) is True

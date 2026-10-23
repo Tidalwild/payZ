@@ -109,13 +109,15 @@ class KernelTests(unittest.TestCase):
             x.inspect(u["attempt"]["id"], False)  # type: ignore[misc]
 
     def test_unauthorized_rail_leaves_uncertain(self):
+        # LinkWorld recording is authorized: Allow → Uncertain until retrieve.
         d = Path(tempfile.mkdtemp())
         x = Kernel(d / "tape.jsonl", LinkWorld())
         x.set_grant(Grant("@alice", 2500, 1))
         x.propose(Propose("@alice", 2500))
         x.ask("human")
-        with self.assertRaises(NotImplementedError):
-            x.send("kernel")
+        link_out = x.send("kernel")
+        self.assertEqual(link_out["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        # X Money stays unauthorized: inspect must not close Uncertain as NotSent.
         y = Kernel(d / "tape2.jsonl", StubWorld("drop"))
         y.set_grant(Grant("@alice", 2500, 1))
         y.propose(Propose("@alice", 2500))
@@ -125,6 +127,36 @@ class KernelTests(unittest.TestCase):
         out = y.inspect(u["attempt"]["id"])
         self.assertEqual(out["error"], "rail_unauthorized")
         self.assertEqual(y.log()[0]["outcome"], Outcome.UNCERTAIN.value)
+        # Direct apply on X Money still raises (no invented API).
+        with self.assertRaises(NotImplementedError):
+            XMoneyWorld().apply("@alice", 2500, 1)
+
+    def test_empty_recipient_and_nonpositive_cents_refuse(self):
+        x = k()
+        self.assertEqual(
+            x.set_grant(Grant("", 2500, 1))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertEqual(
+            x.set_grant(Grant("@alice", 0, 1))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertEqual(
+            x.set_grant(Grant("@alice", -5, 1))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertIsNone(x.grant)
+        self.assertTrue(x.set_grant(Grant("@alice", 2500, 1))["ok"])
+        self.assertEqual(
+            x.propose(Propose("", 2500))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertEqual(
+            x.propose(Propose("  ", 2500))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertEqual(
+            x.propose(Propose("@alice", 0))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertEqual(
+            x.propose(Propose("@alice", -100))["refuse"], Refuse.BAD_PROPOSE.value
+        )
+        self.assertIsNone(x.proposal)
 
     def test_different_merchant_or_currency_is_not_the_same_pay(self):
         x = k("drop")

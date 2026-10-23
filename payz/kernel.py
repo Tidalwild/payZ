@@ -9,6 +9,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 
+from .pocket import Pocket, valid_pocket
+
 
 class Outcome(str, Enum):
     SENT = "Sent"
@@ -23,6 +25,10 @@ class Refuse(str, Enum):
     NO_ASK = "no_ask"
     OPEN_UNCERTAIN = "open_uncertain"
     MODEL_DISPOSE = "model_dispose"
+    BAD_PROPOSE = "bad_propose"
+    POCKET_FROZEN = "pocket_frozen"
+    POCKET_OVER_CAP = "pocket_over_cap"
+    BAD_POCKET = "bad_pocket"
 
 
 @dataclass(frozen=True)
@@ -41,6 +47,14 @@ class Propose:
     by: str = "model"
 
 
+def _valid_to(to: str) -> bool:
+    return bool(str(to or "").strip())
+
+
+def _valid_cents(cents: int) -> bool:
+    return isinstance(cents, int) and cents > 0
+
+
 @dataclass
 class Attempt:
     id: int
@@ -50,6 +64,8 @@ class Attempt:
     note: str
     merchant: str = ""
     currency: str = "USD"
+    being_id: str = ""
+    machine_id: str = ""
     at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -57,6 +73,8 @@ def _attempt_from_row(row: dict[str, Any]) -> Attempt:
     row = dict(row)
     row.setdefault("merchant", "")
     row.setdefault("currency", "USD")
+    row.setdefault("being_id", "")
+    row.setdefault("machine_id", "")
     if isinstance(row.get("outcome"), str):
         row["outcome"] = Outcome(row["outcome"])
     return Attempt(**row)
@@ -74,6 +92,7 @@ class Kernel:
         self.asked = False
         self.uses = 0
         self.attempts: list[Attempt] = []
+        self.pocket: Optional[Pocket] = None
         self._n = 0
         self._last_ask_n = 0
         if self.tape.exists():
@@ -83,15 +102,46 @@ class Kernel:
                     self.attempts.append(_attempt_from_row(row))
                     self._n = max(self._n, row["id"])
 
-    def set_grant(self, grant: Grant) -> None:
+    def bind_pocket(self, pocket: Pocket) -> dict:
+        if not valid_pocket(pocket.being_id, pocket.machine_id, pocket.cap_cents):
+            return self._refuse(Refuse.BAD_POCKET, "being_id, machine_id, and positive cap_cents required")
+        self.pocket = Pocket(
+            being_id=str(pocket.being_id).strip(),
+            machine_id=str(pocket.machine_id).strip(),
+            cap_cents=int(pocket.cap_cents),
+            spent_cents=int(pocket.spent_cents or 0),
+            frozen=bool(pocket.frozen),
+        )
+        return {"ok": True, "pocket": self.pocket.as_dict()}
+
+    def freeze_pocket(self) -> dict:
+        if self.pocket is None:
+            return self._refuse(Refuse.BAD_POCKET, "no pocket bound")
+        self.pocket.freeze()
+        return {"ok": True, "pocket": self.pocket.as_dict()}
+
+    def thaw_pocket(self, who: str) -> dict:
+        if who != "human":
+            return self._refuse(Refuse.MODEL_DISPOSE, "only a human may thaw")
+        if self.pocket is None:
+            return self._refuse(Refuse.BAD_POCKET, "no pocket bound")
+        self.pocket.thaw()
+        return {"ok": True, "pocket": self.pocket.as_dict()}
+
+    def set_grant(self, grant: Grant) -> dict:
         """New grant. Resets uses. Does not recount old tape."""
+        if not _valid_to(grant.to) or not _valid_cents(grant.max_cents) or grant.max_uses < 1:
+            return self._refuse(Refuse.BAD_PROPOSE, "grant needs non-empty to, positive cents, uses >= 1")
         self.grant = grant
         self.uses = 0
         self.asked = False
         self.proposal = None
         self._last_ask_n = 0
+        return {"ok": True, "grant": asdict(grant)}
 
     def propose(self, p: Propose) -> dict[str, Any]:
+        if not _valid_to(p.to) or not _valid_cents(p.cents):
+            return self._refuse(Refuse.BAD_PROPOSE, "non-empty recipient and positive cents required")
         self.proposal = p
         self.asked = False
         return {"ok": True, "proposal": asdict(p), "next": "ask"}
@@ -126,18 +176,34 @@ class Kernel:
             return self._refuse(Refuse.OVER_CAP, "cap is the spend, refuse whole")
         if self.uses >= self.grant.max_uses:
             return self._refuse(Refuse.OVER_CAP, "uses spent")
+        if self.pocket is not None:
+            kind = self.pocket.refuse_send(p.cents)
+            if kind == "pocket_frozen":
+                return self._refuse(Refuse.POCKET_FROZEN, "pocket freeze kill-switch; thaw human-only")
+            if kind == "pocket_over_cap":
+                return self._refuse(Refuse.POCKET_OVER_CAP, "pocket cap is the spend, refuse whole")
+            if kind == "bad_propose":
+                return self._refuse(Refuse.BAD_PROPOSE, "non-empty recipient and positive cents required")
         if self._open_uncertain(p):
             return self._refuse(
                 Refuse.OPEN_UNCERTAIN,
                 "inspect or new Ask; do not retry Uncertain",
             )
+        if not _valid_to(p.to) or not _valid_cents(p.cents):
+            return self._refuse(Refuse.BAD_PROPOSE, "non-empty recipient and positive cents required")
         self._n += 1
-        ack = self.world.apply(p.to, p.cents, self._n)
+        ack = self.world.apply(
+            p.to, p.cents, self._n, merchant=p.merchant, currency=p.currency
+        )
+        being = self.pocket.being_id if self.pocket else ""
+        machine = self.pocket.machine_id if self.pocket else ""
         if ack is True:
             outcome, note = Outcome.SENT, "ack"
             self.uses += 1
             self.asked = False
             self.proposal = None
+            if self.pocket is not None:
+                self.pocket.record_sent(p.cents)
         elif ack is False:
             outcome, note = Outcome.NOT_SENT, "world refused"
             self.asked = False
@@ -149,6 +215,8 @@ class Kernel:
             cents=p.cents,
             merchant=p.merchant,
             currency=p.currency,
+            being_id=being,
+            machine_id=machine,
             outcome=outcome,
             note=note,
         )
@@ -174,6 +242,8 @@ class Kernel:
                 a.outcome = Outcome.SENT
                 a.note = "remote landed"
                 self.uses += 1
+                if self.pocket is not None:
+                    self.pocket.record_sent(a.cents)
             elif landed is False:
                 a.outcome = Outcome.NOT_SENT
                 a.note = "remote not landed"
@@ -196,6 +266,7 @@ class Kernel:
             "asked": self.asked,
             "uses": self.uses,
             "_last_ask_n": self._last_ask_n,
+            "pocket": self.pocket.as_dict() if self.pocket else None,
         }
 
     def load_state(self, raw: dict[str, Any]) -> None:
@@ -212,6 +283,8 @@ class Kernel:
         self.asked = bool(raw.get("asked"))
         self.uses = int(raw.get("uses") or 0)
         self._last_ask_n = int(raw.get("_last_ask_n") or 0)
+        pk = raw.get("pocket")
+        self.pocket = Pocket.from_dict(pk) if pk else None
         self._sync_uses_from_tape()
 
     def _landed_for_grant(self) -> int:

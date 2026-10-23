@@ -1,0 +1,10 @@
+{
+  "attempt_id": 2,
+  "outcome": "NotSent",
+  "source": "payZ",
+  "being_id": "andy",
+  "machine_id": "studio-1",
+  "to": "example.com",
+  "cents": 100,
+  "note": "human refused"
+}

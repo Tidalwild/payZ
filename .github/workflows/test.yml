@@ -1,0 +1,32 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -q
+      - name: Recording rail smoke
+        run: python3 scripts/t12b_recording_rail.py
+      - name: Recording rail cite kit
+        run: python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail-ci
+      - name: Pointer e2e export (aioZ cite kit)
+        run: |
+          python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr-ci --both
+          python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr-ci/pointer.json
+          python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr-ci/response.ok_sent.json
+          python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr-ci/response.ok_not_sent.json
+          python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr-ci/response.ok_uncertain.json
+      - name: HTTP serve smoke
+        run: python3 scripts/t12b_http_smoke.py
+      - name: aioZ cite contract (skip if no sibling tree)
+        # Exact goldens vs aioZ fixtures/payz_cite (cite_from_response envelope)
+        run: python3 scripts/check_aioz_contract.py

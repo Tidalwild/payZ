@@ -80,6 +80,22 @@ class ConsoleSeatTests(unittest.TestCase):
         self.assertEqual(k.send("agent")["refuse"], Refuse.MODEL_DISPOSE.value)
         self.assertEqual(k.send("model")["refuse"], Refuse.MODEL_DISPOSE.value)
 
+    def test_empty_and_negative_propose_refuse(self):
+        _, c = box()
+        code, out = c.handle(
+            "POST", "/v1/propose", "agent", {"to": "", "cents": 100}
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(out["refuse"], Refuse.BAD_PROPOSE.value)
+        code, out = c.handle(
+            "POST", "/v1/propose", "agent", {"to": "@alice", "cents": -1}
+        )
+        self.assertEqual(out["refuse"], Refuse.BAD_PROPOSE.value)
+        code, out = c.handle(
+            "POST", "/v1/grant", "human", {"to": "", "cents": 100, "uses": 1}
+        )
+        self.assertEqual(out["refuse"], Refuse.BAD_PROPOSE.value)
+
 
 if __name__ == "__main__":
     unittest.main()

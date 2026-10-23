@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import secrets
+from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
+from .aioz_adapter import ledger_pointer_from_attempt
 from .kernel import Grant, Kernel, Propose
+from .pocket import Pocket
+
 
 DIR = Path.home() / ".payz"
 HUMAN = DIR / "human.token"
@@ -45,6 +49,27 @@ class Console:
             return "agent"
         return None
 
+    def _pointer(self, seat: Optional[str], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """Export LedgerPointer JSON for aioZ cite. Human only; no aioZ import."""
+        if seat is None:
+            return 401, {"ok": False, "refuse": "no_seat"}
+        if seat != "human":
+            return 403, {"ok": False, "refuse": "human_only"}
+        try:
+            aid = int(body.get("id") or 0)
+        except (TypeError, ValueError):
+            return 400, {"ok": False, "refuse": "bad_id"}
+        if aid < 1:
+            return 400, {"ok": False, "refuse": "bad_id"}
+        row = None
+        for a in self.kernel.attempts:
+            if a.id == aid:
+                row = asdict(a)
+                break
+        if row is None:
+            return 404, {"ok": False, "refuse": "missing_attempt"}
+        return 200, {"ok": True, "pointer": ledger_pointer_from_attempt(row).to_dict()}
+
     def handle(self, method: str, path: str, seat: Optional[str], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if path == "/v1/state" and method == "GET":
             if seat is None:
@@ -54,6 +79,13 @@ class Console:
             if seat is None:
                 return 401, {"ok": False, "refuse": "no_seat"}
             return 200, {"ok": True, "attempts": self.kernel.log()}
+        if path == "/v1/pocket" and method == "GET":
+            if seat is None:
+                return 401, {"ok": False, "refuse": "no_seat"}
+            pk = self.kernel.pocket.as_dict() if self.kernel.pocket else None
+            return 200, {"ok": True, "pocket": pk}
+        if path == "/v1/pointer" and method == "GET":
+            return self._pointer(seat, body)
         if method != "POST":
             return 404, {"ok": False, "refuse": "no_route"}
         if path == "/v1/propose":
@@ -69,18 +101,20 @@ class Console:
                     by=by,
                 )
             )
-            if self.save:
+            if out.get("ok") and self.save:
                 self.save()
             return 200, out
         if path == "/v1/grant":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
-            self.kernel.set_grant(
+            out = self.kernel.set_grant(
                 Grant(str(body.get("to") or ""), int(body.get("cents") or 0), int(body.get("uses") or 1))
             )
+            if not out.get("ok"):
+                return 200, out
             if self.save:
                 self.save()
-            return 200, {"ok": True, "grant": self.kernel.dump_state()["grant"]}
+            return 200, out
         if path == "/v1/ask":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
@@ -103,7 +137,57 @@ class Console:
         if path == "/v1/inspect":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
-            return 200, self.kernel.inspect(int(body.get("id") or 0))
+            aid = int(body.get("id") or 0)
+            # Recording rail only: optional link_status mirrors CLI --link-status.
+            # Never accepted on live LinkWorld (no silent remote mutation).
+            status = body.get("link_status")
+            world = self.kernel.world
+            if status is not None:
+                live = bool(getattr(world, "live", False))
+                if live or not hasattr(world, "set_status"):
+                    return 400, {
+                        "ok": False,
+                        "refuse": "link_status_recording_only",
+                        "note": "link_status is for --world link recording; live uses retrieve",
+                    }
+                world.set_status(aid, str(status))
+                if self.save:
+                    self.save()
+            out = self.kernel.inspect(aid)
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
+        if path == "/v1/pocket/bind":
+            if seat != "human":
+                return 403, {"ok": False, "refuse": "human_only"}
+            out = self.kernel.bind_pocket(
+                Pocket(
+                    being_id=str(body.get("being_id") or ""),
+                    machine_id=str(body.get("machine_id") or ""),
+                    cap_cents=int(body.get("cap_cents") or 0),
+                    spent_cents=int(body.get("spent_cents") or 0),
+                    frozen=bool(body.get("frozen")),
+                )
+            )
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
+        if path == "/v1/pocket/freeze":
+            if seat != "human":
+                return 403, {"ok": False, "refuse": "human_only"}
+            out = self.kernel.freeze_pocket()
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
+        if path == "/v1/pocket/thaw":
+            if seat != "human":
+                return 403, {"ok": False, "refuse": "human_only"}
+            out = self.kernel.thaw_pocket("human")
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
+        if path == "/v1/pointer":
+            return self._pointer(seat, body)
         return 404, {"ok": False, "refuse": "no_route"}
 
 
@@ -129,12 +213,20 @@ def make_handler(console: Console):
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            path = urlparse(self.path).path
+            parsed = urlparse(self.path)
+            path = parsed.path
             if path in ("/", "/index.html"):
                 self._write(200, PAGE, html=True)
                 return
+            body: dict[str, Any] = {}
+            qs = parse_qs(parsed.query)
+            if "id" in qs and qs["id"]:
+                try:
+                    body["id"] = int(qs["id"][0])
+                except ValueError:
+                    body["id"] = qs["id"][0]
             seat = console.seat(self.headers.get("x-payz-token") or "", self.headers.get("x-payz-seat") or "")
-            code, payload = console.handle("GET", path, seat, {})
+            code, payload = console.handle("GET", path, seat, body)
             self._write(code, payload)
 
         def do_POST(self) -> None:

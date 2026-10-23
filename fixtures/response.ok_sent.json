@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "pointer": {
+    "attempt_id": 1,
+    "outcome": "Sent",
+    "source": "payZ",
+    "being_id": "andy",
+    "machine_id": "studio-1",
+    "to": "starlink.com",
+    "cents": 8000,
+    "note": "remote landed"
+  }
+}

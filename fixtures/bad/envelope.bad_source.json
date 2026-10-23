@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "pointer": {
+    "attempt_id": 1,
+    "outcome": "Sent",
+    "source": "notPayZ",
+    "being_id": "",
+    "machine_id": "",
+    "to": "",
+    "cents": 1,
+    "note": ""
+  }
+}
