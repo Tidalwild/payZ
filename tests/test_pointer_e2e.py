@@ -886,5 +886,23 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertTrue(code in (200, 400, 404) or not out.get("ok") or out.get("refuse"))
 
 
+    def test_both_kit_ok_sent_matches_golden_keys(self):
+        import json, subprocess, sys, tempfile
+        root = Path(__file__).resolve().parents[1]
+        td = Path(tempfile.mkdtemp())
+        p = subprocess.run(
+            [sys.executable, str(root / "scripts" / "pointer_e2e_export.py"),
+             "--out-dir", str(td), "--both"],
+            cwd=str(root), capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        live = json.loads((td / "response.ok_sent.json").read_text())
+        golden = json.loads((root / "fixtures" / "response.ok_sent.json").read_text())
+        self.assertEqual(list(live.keys()), list(golden.keys()))
+        self.assertEqual(list(live["pointer"].keys()), list(golden["pointer"].keys()))
+        self.assertEqual(live["pointer"]["source"], "payZ")
+        self.assertEqual(live["pointer"]["outcome"], "Sent")
+
+
 if __name__ == "__main__":
     unittest.main()
