@@ -66,6 +66,7 @@ payZ exports; aioZ cites. **No payZ import on the aioZ side.**
 ```bash
 python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr
 python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both  # Sent+NotSent+Uncertain kit
+python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr/pointer.json
 # → /tmp/payz-ptr/pointer.json  ==  {"ok": true, "pointer": <LedgerPointer>}
 # aioZ: cite_from_response(ledger, json.load(open("pointer.json")))
 ```

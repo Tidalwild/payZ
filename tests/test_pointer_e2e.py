@@ -179,6 +179,32 @@ class PointerE2eExportTests(unittest.TestCase):
 
 
 
+    def test_validate_pointer_envelope_script(self):
+        import subprocess
+        script = ROOT / "scripts" / "validate_pointer_envelope.py"
+        # golden ok
+        r = subprocess.run(
+            [sys.executable, str(script), str(ROOT / "fixtures" / "response.ok_sent.json")],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(json.loads(r.stdout)["ok"])
+        # refuse envelope fails citeability
+        r2 = subprocess.run(
+            [sys.executable, str(script), str(ROOT / "fixtures" / "response.not_ok.json")],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(r2.returncode, 0)
+        # live e2e output validates
+        p, td = self._run("--status", "succeeded")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        r3 = subprocess.run(
+            [sys.executable, str(script), str(td / "pointer.json")],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+
+
 class PointerEdgeRushTests(unittest.TestCase):
     """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
 

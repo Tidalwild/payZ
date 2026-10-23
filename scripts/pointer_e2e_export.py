@@ -171,6 +171,10 @@ def run(out_dir: Path, link_status: str = "succeeded") -> dict:
         # Canonical name for handoff: pointer.json = closed envelope
         _write_json(out_dir / "pointer.json", envelope)
 
+        # Self-check envelope shape (no aioZ import)
+        assert list(envelope.keys()) == ["ok", "pointer"]
+        assert list(envelope["pointer"].keys()) == list(POINTER_FIELDS)
+
         # Sabotage: agent seat cannot GET /v1/pointer
         agent_ptr = _req(base, "GET", f"/v1/pointer?id={aid}", "agent", AGENT, None)
         assert agent_ptr.get("ok") is False
