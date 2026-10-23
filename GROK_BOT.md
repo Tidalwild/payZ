@@ -58,6 +58,10 @@ After inspect (or while still Uncertain), human token only:
 
 ```
 GET  /v1/pointer?id=<attempt_id>
+POST /v1/pointer  {"id": <attempt_id>}
+
+Envelope `{ok, pointer}` is what aioZ `cite_from_response` strips (aioZ #819 tip `d2beee35`+). Agent seat → 403. Goldens under `fixtures/` match `aioZ fixtures/payz_cite` exactly.
+
 POST /v1/pointer   {"id": <attempt_id>}
 → {"ok": true, "pointer": {attempt_id, outcome, source:"payZ", being_id, machine_id, to, cents, note}}
 ```

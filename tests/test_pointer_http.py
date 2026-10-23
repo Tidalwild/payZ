@@ -443,5 +443,44 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(list(env.keys()), ["ok", "pointer"])
 
 
+    def test_cite_from_response_roundtrip(self):
+        """aioZ cite_from_response accepts payZ response.ok_sent envelope."""
+        import importlib
+        import sys
+        import tempfile
+
+        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        if not init.is_file():
+            self.skipTest("aioZ payz_cite not present")
+        userspace = str(init.parent.parent)
+        if userspace not in sys.path:
+            sys.path.insert(0, userspace)
+        mod = importlib.import_module("payz_cite")
+        env = json.loads((FIXTURES / "response.ok_sent.json").read_text())
+        with tempfile.TemporaryDirectory() as td:
+            ledger = Path(td) / "ledger.jsonl"
+            row = mod.cite_from_response(str(ledger), env)
+            self.assertEqual(row["act"], "payz_cite")
+            self.assertEqual(row["attempt_id"], 1)
+            self.assertEqual(row["outcome"], "Sent")
+            self.assertEqual(row["source"], "payZ")
+            self.assertTrue(ledger.is_file())
+            # refuse envelope must not append
+            with self.assertRaises(mod.BadPointer):
+                mod.cite_from_response(
+                    str(ledger),
+                    json.loads((FIXTURES / "response.not_ok.json").read_text()),
+                )
+            lines = ledger.read_text().strip().splitlines()
+            self.assertEqual(len(lines), 1)
+
+    def test_pointer_no_seat_401(self):
+        _, _, c, _, aid = self._closed_sent()
+        code, out = c.handle("GET", "/v1/pointer", None, {"id": aid})
+        self.assertEqual(code, 401)
+        self.assertEqual(out["refuse"], "no_seat")
+        self.assertIs(out["ok"], False)
+
+
 if __name__ == "__main__":
     unittest.main()
