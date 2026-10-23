@@ -12,6 +12,7 @@ Contract samples for `/v1/pointer` and aioZ `cite_from_response` (no payZ import
 | `response.ok_not_sent.json` | (payZ-only / e2e) | NotSent envelope |
 | `response.not_ok.json` | `response.not_ok.json` | exact `{ok:false, refuse}` |
 | `bad/pointer.bad_*.json` | `pointer.bad_*.json` | BadPointer demos |
+| `bad/envelope.bad_*.json` | — | validate_pointer_envelope reject demos |
 
 Field order (locked): `attempt_id`, `outcome`, `source`, `being_id`, `machine_id`, `to`, `cents`, `note`.
 

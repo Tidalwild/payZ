@@ -205,6 +205,22 @@ class PointerE2eExportTests(unittest.TestCase):
         self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
 
 
+    def test_validate_rejects_bad_envelopes(self):
+        import subprocess
+        script = ROOT / "scripts" / "validate_pointer_envelope.py"
+        for name in (
+            "envelope.bad_key_order.json",
+            "envelope.bad_missing_pointer.json",
+            "envelope.bad_source.json",
+        ):
+            r = subprocess.run(
+                [sys.executable, str(script), str(ROOT / "fixtures" / "bad" / name)],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(r.returncode, 0, msg=name + r.stdout)
+            self.assertFalse(json.loads(r.stdout).get("ok"))
+
+
 class PointerEdgeRushTests(unittest.TestCase):
     """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
 
@@ -582,6 +598,23 @@ class PointerEdgeRushTests(unittest.TestCase):
         else:
             code, out = c.handle("GET", "/v1/pointer", "human", {"id": 1})
             self.assertIn(code, (400, 404))
+
+    def test_pointer_after_inspect_helper(self):
+        from payz.aioz_adapter import ledger_pointer_from_attempt
+        _, w, _, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "succeeded")
+        closed, ptr = ad.pointer_after_inspect(aid)
+        self.assertTrue(closed.get("ok"))
+        self.assertIsNotNone(ptr)
+        self.assertEqual(ptr.outcome, "Sent")
+        self.assertEqual(ptr.to_dict(), ledger_pointer_from_attempt(closed["attempt"]).to_dict())
+        # closed again → inspect refuse, helper returns None pointer
+        closed2, ptr2 = ad.pointer_after_inspect(aid)
+        self.assertFalse(closed2.get("ok"))
+        self.assertIsNone(ptr2)
 
 
 if __name__ == "__main__":
