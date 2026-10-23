@@ -327,11 +327,7 @@ class PointerHttpTests(unittest.TestCase):
         def keys_types(doc: dict) -> dict:
             return {k: type(v).__name__ for k, v in doc.items()}
 
-        # sent must match byte-for-byte semantic equality (aioZ copied AIOZ_ADAPTER example)
-        pay_sent = json.loads((FIXTURES / "ledger_pointer.sent.json").read_text())
-        aio_sent = json.loads((aioz / "pointer.sent.json").read_text())
-        self.assertEqual(pay_sent, aio_sent)
-
+        # All three pointer goldens match aioZ payz_cite exactly (tip d2beee35+)
         pairs = [
             ("ledger_pointer.sent.json", "pointer.sent.json"),
             ("ledger_pointer.not_sent.json", "pointer.notsent.json"),
@@ -340,11 +336,10 @@ class PointerHttpTests(unittest.TestCase):
         for ours, theirs in pairs:
             a = json.loads((FIXTURES / ours).read_text())
             b = json.loads((aioz / theirs).read_text())
-            self.assertEqual(set(a), set(b), msg=f"key drift {ours} vs {theirs}")
+            self.assertEqual(a, b, msg=f"value drift {ours} vs {theirs}")
+            self.assertEqual(list(a.keys()), list(POINTER_FIELDS))
             self.assertEqual(keys_types(a), keys_types(b), msg=f"type drift {ours} vs {theirs}")
             self.assertEqual(a["source"], "payZ")
-            self.assertEqual(b["source"], "payZ")
-            self.assertEqual(a["outcome"], b["outcome"])
             self.assertIsInstance(a["attempt_id"], int)
             self.assertIsInstance(a["cents"], int)
             self.assertIsInstance(a["outcome"], str)

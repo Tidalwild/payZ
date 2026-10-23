@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-check payZ goldens against aioZ fixtures/payz_cite (read-only).
 
-Exits 0 when sent + response envelopes match and all pointer keys/types align.
+Exits 0 when all pointer goldens + response envelopes match aioZ and key order aligns.
 Skips (exit 0) if sibling aioZ tree is absent.
 """
 from __future__ import annotations
@@ -25,6 +25,12 @@ def main() -> int:
         return 0
     sent_eq = json.loads((PAY / "ledger_pointer.sent.json").read_text()) == json.loads(
         (aioz / "pointer.sent.json").read_text()
+    )
+    not_sent_eq = json.loads((PAY / "ledger_pointer.not_sent.json").read_text()) == json.loads(
+        (aioz / "pointer.notsent.json").read_text()
+    )
+    uncertain_eq = json.loads((PAY / "ledger_pointer.uncertain.json").read_text()) == json.loads(
+        (aioz / "pointer.uncertain.json").read_text()
     )
     ok_eq = json.loads((PAY / "response.ok_sent.json").read_text()) == json.loads(
         (aioz / "response.ok_sent.json").read_text()
@@ -66,9 +72,11 @@ def main() -> int:
     if list(env["pointer"].keys()) != ORDER:
         drifts.append({"response.ok_sent.pointer": "bad key_order", "got": list(env["pointer"].keys())})
     out = {
-        "ok": bool(sent_eq and ok_eq and bad_eq and not drifts),
+        "ok": bool(sent_eq and not_sent_eq and uncertain_eq and ok_eq and bad_eq and not drifts),
         "aioz": str(aioz),
         "sent_exact": sent_eq,
+        "not_sent_exact": not_sent_eq,
+        "uncertain_exact": uncertain_eq,
         "response_ok_sent_exact": ok_eq,
         "response_not_ok_exact": bad_eq,
         "drifts": drifts,

@@ -57,9 +57,9 @@ When aioZ branch `zephyr/payz-ledger-cite-v0` is checked out at
 | `fixtures/ledger_pointer.uncertain.json` | `fixtures/payz_cite/pointer.uncertain.json` |
 | `fixtures/response.ok_sent.json` | `fixtures/payz_cite/response.ok_sent.json` |
 
-`sent` + HTTP `response.ok_sent` must match exactly. Other samples may differ in
-`to` / `cents` / `note` but must share keys and value types. Suite:
-`test_aioz_payz_cite_schema_contract`.
+All three pointer goldens + HTTP `response.ok_sent` / `response.not_ok` must match
+aioZ `fixtures/payz_cite` exactly (aligned tip `d2beee35`+). Suite:
+`test_aioz_payz_cite_schema_contract` + `scripts/check_aioz_contract.py`.
 
 ## Envelope (aioZ `cite_from_response`)
 
