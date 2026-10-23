@@ -1,0 +1,194 @@
+"""M6 hardening — HTTP LedgerPointer export (human only; aioZ cites, no import)."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import threading
+import unittest
+import warnings
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from payz.aioz_adapter import AiozPayAdapter, ledger_pointer_from_attempt
+from payz.console import Console, make_handler
+from payz.kernel import Kernel, Outcome
+from payz.world_link import LinkWorld
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+REQUIRED_KEYS = {
+    "attempt_id",
+    "outcome",
+    "source",
+    "being_id",
+    "machine_id",
+    "to",
+    "cents",
+    "note",
+}
+
+
+def start_server(kernel, human="H", agent="A"):
+    console = Console(kernel, human, agent)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(console))
+    port = httpd.server_address[1]
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    return httpd, f"http://127.0.0.1:{port}", console
+
+
+class PointerHttpTests(unittest.TestCase):
+    def tearDown(self):
+        httpd = getattr(self, "_httpd", None)
+        if httpd is not None:
+            httpd.shutdown()
+            httpd.server_close()
+            self._httpd = None
+
+    def _box(self):
+        d = Path(tempfile.mkdtemp())
+        w = LinkWorld(live=False, map_path=d / "map.json")
+        k = Kernel(d / "tape.jsonl", w)
+        httpd, base, console = start_server(k)
+        self._httpd = httpd
+        self._world = w
+        self._console = console
+        ad = AiozPayAdapter(base, agent_token="A", human_token="H")
+        return k, w, console, ad
+
+    def _closed_sent(self):
+        k, w, c, ad = self._box()
+        ad.grant("starlink.com", 8000, uses=1)
+        ad.bind_pocket("andy", "studio-1", 8000)
+        ad.propose("starlink.com", 8000, merchant="starlink.com")
+        allow = ad.allow()
+        aid = allow["send"]["attempt"]["id"]
+        w.set_status(aid, "succeeded")
+        closed = ad.inspect(aid)
+        self.assertTrue(closed["ok"])
+        return k, w, c, ad, aid
+
+    def test_get_pointer_human_after_inspect(self):
+        _, _, c, ad, aid = self._closed_sent()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertTrue(out["ok"])
+        ptr = out["pointer"]
+        self.assertEqual(set(ptr), REQUIRED_KEYS)
+        self.assertEqual(ptr["attempt_id"], aid)
+        self.assertEqual(ptr["outcome"], "Sent")
+        self.assertEqual(ptr["source"], "payZ")
+        self.assertEqual(ptr["being_id"], "andy")
+        self.assertEqual(ptr["machine_id"], "studio-1")
+        self.assertEqual(ptr["to"], "starlink.com")
+        self.assertEqual(ptr["cents"], 8000)
+
+        via = ad.pointer(aid)
+        self.assertEqual(via["_http"], 200)
+        self.assertEqual(via["pointer"]["outcome"], "Sent")
+
+    def test_post_pointer_human(self):
+        _, _, c, _, aid = self._closed_sent()
+        code, out = c.handle("POST", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Sent")
+
+    def test_agent_pointer_403(self):
+        _, _, c, ad, aid = self._closed_sent()
+        code, out = c.handle("GET", "/v1/pointer", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+        self.assertEqual(out["refuse"], "human_only")
+        code, out = c.handle("POST", "/v1/pointer", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+        # HTTP path with agent token + agent seat
+        via = ad._request("GET", f"/v1/pointer?id={aid}", "agent", "A", None)
+        self.assertEqual(via[0], 403)
+
+    def test_uncertain_pointer_export(self):
+        _, _, c, ad = self._box()
+        ad.grant("starlink.com", 500, uses=1)
+        ad.propose("starlink.com", 500, merchant="starlink.com")
+        allow = ad.allow()
+        aid = allow["send"]["attempt"]["id"]
+        self.assertEqual(allow["send"]["attempt"]["outcome"], Outcome.UNCERTAIN.value)
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Uncertain")
+        self.assertEqual(out["pointer"]["source"], "payZ")
+
+    def test_not_sent_pointer(self):
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 500, uses=1)
+        ad.propose("starlink.com", 500, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "denied")
+        ad.inspect(aid)
+        code, out = c.handle("POST", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "NotSent")
+
+    def test_missing_and_bad_id(self):
+        _, _, c, _ = self._box()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": 99})
+        self.assertEqual(code, 404)
+        self.assertEqual(out["refuse"], "missing_attempt")
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": 0})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+        code, out = c.handle("GET", "/v1/pointer", None, {"id": 1})
+        self.assertEqual(code, 401)
+
+    def test_golden_fixtures_match_schema(self):
+        for name, outcome in (
+            ("ledger_pointer.sent.json", "Sent"),
+            ("ledger_pointer.not_sent.json", "NotSent"),
+            ("ledger_pointer.uncertain.json", "Uncertain"),
+        ):
+            raw = json.loads((FIXTURES / name).read_text())
+            self.assertEqual(set(raw), REQUIRED_KEYS)
+            self.assertEqual(raw["outcome"], outcome)
+            self.assertEqual(raw["source"], "payZ")
+            # round-trip through constructor
+            ptr = ledger_pointer_from_attempt(
+                {
+                    "id": raw["attempt_id"],
+                    "outcome": raw["outcome"],
+                    "being_id": raw["being_id"],
+                    "machine_id": raw["machine_id"],
+                    "to": raw["to"],
+                    "cents": raw["cents"],
+                    "note": raw["note"],
+                }
+            )
+            self.assertEqual(ptr.to_dict(), raw)
+
+    def test_agent_allow_403_no_resource_warning(self):
+        _, _, _, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            code, out = ad._request("POST", "/v1/allow", "agent", "A", {})
+            self.assertEqual(code, 403)
+            self.assertEqual(out.get("refuse"), "human_only")
+            res = [w for w in caught if issubclass(w.category, ResourceWarning)]
+            self.assertEqual(res, [], msg=[str(w.message) for w in res])
+
+    def test_freeze_then_propose_blocks_allow(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 8000)
+        ad.grant("starlink.com", 8000, uses=1)
+        ad.propose("starlink.com", 8000, merchant="starlink.com")
+        freeze = ad.freeze_pocket()
+        self.assertTrue(freeze["ok"])
+        code, out = c.handle("POST", "/v1/allow", "human", {})
+        self.assertEqual(code, 200)
+        self.assertFalse(out.get("ok"))
+        # Uncertain not created; pointer missing
+        code, pout = c.handle("GET", "/v1/pointer", "human", {"id": 1})
+        self.assertEqual(code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
