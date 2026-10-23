@@ -15,9 +15,12 @@ kernel → retrieve = inspect_remote → Sent | NotSent | still unknown
 ```bash
 python3 -m payz --world link serve
 python3 -m unittest discover -s tests -v
+python3 scripts/t12b_recording_rail.py
 ```
 
 Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin on the Bot.
-`--world link` is a recording rail (no money). `--world link-live` + `PAYZ_LINK_LIVE=1` runs link-cli on the kernel machine only.
+`--world link` is a recording rail (no money). `--world link-live` + `PAYZ_LINK_LIVE=1` runs link-cli on the kernel machine only — see [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md).
 
+Operator dry-run: [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md).
+aioZ adapter (pointer only): [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md).
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).

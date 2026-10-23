@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Automated T12b recording-rail path (no live money, no network Stripe).
+
+propose → human Allow → Uncertain → set Link status → inspect → Sent|NotSent|unknown
+Agent cannot create the Link request.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from payz.aioz_adapter import (
+    LINK_NOT_SENT,
+    LINK_SENT,
+    LINK_STILL_UNKNOWN,
+    ledger_pointer_from_attempt,
+    outcome_from_link_status,
+)
+from payz.console import Console
+from payz.kernel import Grant, Kernel, Outcome, Propose
+from payz.world_link import LinkWorld
+
+
+def run() -> dict:
+    d = Path(tempfile.mkdtemp())
+    world = LinkWorld(live=False, map_path=d / "map.json")
+    kernel = Kernel(d / "tape.jsonl", world)
+    console = Console(kernel, human_token="H", agent_token="A")
+
+    # Agent cannot create Link request
+    console.handle(
+        "POST", "/v1/grant", "human", {"to": "starlink.com", "cents": 8000, "uses": 3}
+    )
+    code, _ = console.handle(
+        "POST",
+        "/v1/propose",
+        "agent",
+        {"to": "starlink.com", "cents": 8000, "merchant": "starlink.com"},
+    )
+    assert code == 200
+    code, denied = console.handle("POST", "/v1/allow", "agent", {})
+    assert code == 403 and denied.get("refuse") == "human_only"
+    assert world.by_attempt == {}
+
+    results = []
+    for status in sorted(LINK_SENT | LINK_NOT_SENT | LINK_STILL_UNKNOWN):
+        # fresh propose + human allow per status
+        console.handle(
+            "POST",
+            "/v1/propose",
+            "agent",
+            {"to": "starlink.com", "cents": 8000, "merchant": "starlink.com"},
+        )
+        code, allow = console.handle("POST", "/v1/allow", "human", {})
+        assert code == 200
+        attempt = allow["send"]["attempt"]
+        assert attempt["outcome"] == Outcome.UNCERTAIN.value
+        aid = attempt["id"]
+        world.set_status(aid, status)
+        inspected = kernel.inspect(aid)
+        expected = outcome_from_link_status(status)
+        if expected == "Uncertain":
+            assert inspected.get("ok") is False
+            assert inspected.get("error") == "still unknown"
+            outcome = Outcome.UNCERTAIN.value
+            pointer = None
+        else:
+            assert inspected.get("ok") is True
+            outcome = inspected["attempt"]["outcome"]
+            assert outcome == expected
+            pointer = ledger_pointer_from_attempt(inspected["attempt"]).to_dict()
+        results.append(
+            {
+                "link_status": status,
+                "attempt_id": aid,
+                "outcome": outcome,
+                "pointer": pointer,
+            }
+        )
+
+    report = {
+        "ok": True,
+        "rail": "recording",
+        "agent_cannot_create_link": True,
+        "results": results,
+        "map": {
+            "succeeded": "Sent",
+            "denied|expired|canceled|failed": "NotSent",
+            "pending_approval|approved": "Uncertain (still unknown)",
+        },
+    }
+    print(json.dumps(report, indent=2))
+    return report
+
+
+if __name__ == "__main__":
+    run()

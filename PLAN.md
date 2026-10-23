@@ -6,6 +6,8 @@
 agent|human --propose--> console --Allow(human)--> kernel --apply--> Link or stub
 ```
 
+Spend judgment layer: propose under cap; human Allow only; Uncertain ≠ retry until inspect; append-only tape. Recording Link first. No live X Money. No Bot Link plugin.
+
 ## Schedule
 
 | ID | Task | Status |
@@ -13,5 +15,9 @@ agent|human --propose--> console --Allow(human)--> kernel --apply--> Link or stu
 | T0–T11 | Kernel + inspect_remote | done |
 | T13 | Console door | done |
 | T12a | Link World (recording + optional link-cli) | done 2026-09-11 |
-| T12b | Live keys on a kernel host / Grok Bot without Link plugin | operator |
+| M0 | Honest tip (green suite, Uncertain ≠ NotSent) | done 2026-10-23 |
+| M1 / T12b | Operator dry-run + recording status map | done 2026-10-23 — [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md) |
+| M2 | aioZ adapter (propose + ledger pointer; this repo only) | done 2026-10-23 — [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md) |
+| M4 | Pocket binding (being/machine cap + freeze) | done 2026-10-23 |
+| M3 | Live Link host prep only | prep — [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md) |
 | T12-x | X Money | held |

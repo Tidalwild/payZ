@@ -10,6 +10,8 @@ from typing import Any, Optional
 from urllib.parse import urlparse
 
 from .kernel import Grant, Kernel, Propose
+from .pocket import Pocket
+
 
 DIR = Path.home() / ".payz"
 HUMAN = DIR / "human.token"
@@ -54,6 +56,11 @@ class Console:
             if seat is None:
                 return 401, {"ok": False, "refuse": "no_seat"}
             return 200, {"ok": True, "attempts": self.kernel.log()}
+        if path == "/v1/pocket" and method == "GET":
+            if seat is None:
+                return 401, {"ok": False, "refuse": "no_seat"}
+            pk = self.kernel.pocket.as_dict() if self.kernel.pocket else None
+            return 200, {"ok": True, "pocket": pk}
         if method != "POST":
             return 404, {"ok": False, "refuse": "no_route"}
         if path == "/v1/propose":
@@ -106,6 +113,35 @@ class Console:
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
             return 200, self.kernel.inspect(int(body.get("id") or 0))
+        if path == "/v1/pocket/bind":
+            if seat != "human":
+                return 403, {"ok": False, "refuse": "human_only"}
+            out = self.kernel.bind_pocket(
+                Pocket(
+                    being_id=str(body.get("being_id") or ""),
+                    machine_id=str(body.get("machine_id") or ""),
+                    cap_cents=int(body.get("cap_cents") or 0),
+                    spent_cents=int(body.get("spent_cents") or 0),
+                    frozen=bool(body.get("frozen")),
+                )
+            )
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
+        if path == "/v1/pocket/freeze":
+            if seat != "human":
+                return 403, {"ok": False, "refuse": "human_only"}
+            out = self.kernel.freeze_pocket()
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
+        if path == "/v1/pocket/thaw":
+            if seat != "human":
+                return 403, {"ok": False, "refuse": "human_only"}
+            out = self.kernel.thaw_pocket("human")
+            if out.get("ok") and self.save:
+                self.save()
+            return 200, out
         return 404, {"ok": False, "refuse": "no_route"}
 
 

@@ -20,6 +20,8 @@ X-PayZ-Token: <~/.payz/agent.token>
 
 No `/v1/allow`. No `link-cli`. No Stripe key in the Bot computer.
 
+Helper: `payz.aioz_adapter.AiozPayAdapter` (agent propose + ledger pointer). Capability grant in aioZ ≠ spend Grant here — two human asks.
+
 ## Human Allow
 
 ```bash
@@ -31,7 +33,7 @@ python3 -m payz --world link allow
 That matches live Link: the user still taps the Link app.
 
 `--world link-live` plus `PAYZ_LINK_LIVE=1` runs `link-cli spend-request create --request-approval`.
-Card data must not enter the model.
+Card data must not enter the model. See [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md).
 
 ## After Allow
 
@@ -41,3 +43,11 @@ python3 -m payz --world link inspect --id 1 --link-status succeeded
 ```
 
 `pending_approval` / `approved` stay Uncertain. `succeeded` → Sent. `denied` / `expired` / `canceled` / `failed` → NotSent.
+
+## Pocket (optional)
+
+```bash
+python3 -m payz --world link pocket-bind --being andy --machine studio-1 --cap-cents 8000
+python3 -m payz --world link pocket-freeze   # blocks Allow
+python3 -m payz --world link pocket-thaw     # human only
+```

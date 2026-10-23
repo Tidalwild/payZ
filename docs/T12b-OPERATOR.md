@@ -1,0 +1,78 @@
+# T12b — Operator dry-run (recording Link)
+
+**Goal.** Prove the judgment loop on a kernel host with the **recording** Link rail. No live money. No Bot Link plugin. No Stripe key on Bot.
+
+**Law.** Propose under cap → human Grant + Allow only → Allow returns **Uncertain** → inspect_remote (retrieve) closes to Sent | NotSent | still unknown. Uncertain ≠ retry.
+
+## Status map (retrieve → outcome)
+
+| Link `status` | `inspect_remote` | Kernel outcome |
+|---|---|---|
+| `succeeded` | landed | **Sent** |
+| `denied` / `expired` / `canceled` / `failed` | not landed | **NotSent** |
+| `pending_approval` / `approved` | unknown | stays **Uncertain** |
+
+`approved` is **not** Sent unless the host sets `PAYZ_LINK_APPROVED_IS_LANDING=1` (off by default).
+
+## Start console (recording)
+
+```bash
+# On the kernel host only. Loopback.
+python3 -m payz --world link serve
+# → http://127.0.0.1:8787
+# tokens: ~/.payz/human.token  ~/.payz/agent.token
+```
+
+Agent (Bot / aioZ seat) may **only** propose. Keys stay off the Bot. Do **not** install the official Grok Bot Link plugin.
+
+## Human grant + Allow
+
+```bash
+python3 -m payz --world link grant --to starlink.com --cents 8000 --uses 1
+# optional pocket (M4):
+python3 -m payz --world link pocket-bind --being andy --machine studio-1 --cap-cents 8000
+```
+
+Agent propose (HTTP):
+
+```bash
+AGENT=$(cat ~/.payz/agent.token)
+curl -sS -X POST http://127.0.0.1:8787/v1/propose \
+  -H "content-type: application/json" \
+  -H "x-payz-seat: agent" \
+  -H "x-payz-token: $AGENT" \
+  -d '{"to":"starlink.com","cents":8000,"merchant":"starlink.com","currency":"USD"}'
+```
+
+Human Allow (CLI or console):
+
+```bash
+python3 -m payz --world link allow
+# → send.attempt.outcome == Uncertain ; Link create recorded; agent cannot create
+```
+
+## Uncertain → inspect → Sent | NotSent
+
+Recording rail: set status then inspect.
+
+```bash
+python3 -m payz --world link inspect --id 1 --link-status succeeded   # → Sent
+python3 -m payz --world link inspect --id 1 --link-status denied      # → NotSent
+python3 -m payz --world link inspect --id 1 --link-status pending_approval  # still unknown
+```
+
+While Uncertain is open for the same pay, another send refuses `open_uncertain`. Do not retry.
+
+## Automated path
+
+```bash
+python3 scripts/t12b_recording_rail.py
+python3 -m unittest discover -s tests -v
+```
+
+## What this is not
+
+- Not live Link (`PAYZ_LINK_LIVE` — see [LIVE_LINK_HOST.md](LIVE_LINK_HOST.md)).
+- Not X Money.
+- Not the official Bot Link plugin.
+- Not an aioZ capability grant (that is a **different** human ask — see [AIOZ_ADAPTER.md](AIOZ_ADAPTER.md)).
