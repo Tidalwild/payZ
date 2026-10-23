@@ -105,8 +105,9 @@ class LinkWorld:
                     return False
                 rid = self.rec.create(name, cents, currency, context)
         except Exception as e:
+            # Timeout / transport failure: money path unknown. Uncertain ≠ NotSent.
             self.last_error = str(e)
-            return False
+            return None
         self.by_attempt[attempt_id] = rid
         self._save()
         return None

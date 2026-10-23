@@ -66,9 +66,10 @@ def main() -> None:
         serve(k, host=args.host, port=args.port, save=lambda: save(k))
         return
     if args.cmd == "grant":
-        k.set_grant(Grant(args.to, args.cents, args.uses))
-        save(k)
-        print(json.dumps({"ok": True, "grant": args.to}))
+        out = k.set_grant(Grant(args.to, args.cents, args.uses))
+        if out.get("ok"):
+            save(k)
+        print(json.dumps(out))
         return
     out = {"ok": False, "note": "unknown"}
     if args.cmd == "propose":

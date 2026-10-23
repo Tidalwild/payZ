@@ -23,6 +23,7 @@ class Refuse(str, Enum):
     NO_ASK = "no_ask"
     OPEN_UNCERTAIN = "open_uncertain"
     MODEL_DISPOSE = "model_dispose"
+    BAD_PROPOSE = "bad_propose"
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,14 @@ class Propose:
     merchant: str = ""
     currency: str = "USD"
     by: str = "model"
+
+
+def _valid_to(to: str) -> bool:
+    return bool(str(to or "").strip())
+
+
+def _valid_cents(cents: int) -> bool:
+    return isinstance(cents, int) and cents > 0
 
 
 @dataclass
@@ -83,15 +92,20 @@ class Kernel:
                     self.attempts.append(_attempt_from_row(row))
                     self._n = max(self._n, row["id"])
 
-    def set_grant(self, grant: Grant) -> None:
+    def set_grant(self, grant: Grant) -> dict:
         """New grant. Resets uses. Does not recount old tape."""
+        if not _valid_to(grant.to) or not _valid_cents(grant.max_cents) or grant.max_uses < 1:
+            return self._refuse(Refuse.BAD_PROPOSE, "grant needs non-empty to, positive cents, uses >= 1")
         self.grant = grant
         self.uses = 0
         self.asked = False
         self.proposal = None
         self._last_ask_n = 0
+        return {"ok": True, "grant": asdict(grant)}
 
     def propose(self, p: Propose) -> dict[str, Any]:
+        if not _valid_to(p.to) or not _valid_cents(p.cents):
+            return self._refuse(Refuse.BAD_PROPOSE, "non-empty recipient and positive cents required")
         self.proposal = p
         self.asked = False
         return {"ok": True, "proposal": asdict(p), "next": "ask"}
@@ -131,8 +145,12 @@ class Kernel:
                 Refuse.OPEN_UNCERTAIN,
                 "inspect or new Ask; do not retry Uncertain",
             )
+        if not _valid_to(p.to) or not _valid_cents(p.cents):
+            return self._refuse(Refuse.BAD_PROPOSE, "non-empty recipient and positive cents required")
         self._n += 1
-        ack = self.world.apply(p.to, p.cents, self._n)
+        ack = self.world.apply(
+            p.to, p.cents, self._n, merchant=p.merchant, currency=p.currency
+        )
         if ack is True:
             outcome, note = Outcome.SENT, "ack"
             self.uses += 1

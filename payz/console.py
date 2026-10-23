@@ -69,18 +69,20 @@ class Console:
                     by=by,
                 )
             )
-            if self.save:
+            if out.get("ok") and self.save:
                 self.save()
             return 200, out
         if path == "/v1/grant":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
-            self.kernel.set_grant(
+            out = self.kernel.set_grant(
                 Grant(str(body.get("to") or ""), int(body.get("cents") or 0), int(body.get("uses") or 1))
             )
+            if not out.get("ok"):
+                return 200, out
             if self.save:
                 self.save()
-            return 200, {"ok": True, "grant": self.kernel.dump_state()["grant"]}
+            return 200, out
         if path == "/v1/ask":
             if seat != "human":
                 return 403, {"ok": False, "refuse": "human_only"}
