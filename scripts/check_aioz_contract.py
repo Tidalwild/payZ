@@ -56,9 +56,9 @@ def main() -> int:
         if A.get("outcome") != B.get("outcome"):
             drifts.append({"pair": [a, b], "outcome": [A.get("outcome"), B.get("outcome")]})
     # Field order must match aioZ POINTER_FIELDS (cite_from_response strip).
-    ORDER = [
-        "attempt_id", "outcome", "source", "being_id", "machine_id", "to", "cents", "note",
-    ]
+    sys.path.insert(0, str(ROOT))
+    from payz.aioz_adapter import POINTER_FIELDS
+    ORDER = list(POINTER_FIELDS)
     for a, b in pairs:
         A = json.loads((PAY / a).read_text())
         B = json.loads((aioz / b).read_text())

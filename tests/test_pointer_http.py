@@ -10,7 +10,7 @@ import warnings
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from payz.aioz_adapter import AiozPayAdapter, ledger_pointer_from_attempt
+from payz.aioz_adapter import AiozPayAdapter, POINTER_FIELDS, ledger_pointer_from_attempt
 from payz.console import Console, make_handler
 from payz.kernel import Kernel, Outcome
 from payz.world_link import LinkWorld
@@ -28,7 +28,8 @@ REQUIRED_KEYS = {
     "note",
 }
 # Must match aioZ userspace/payz_cite.POINTER_FIELDS order exactly.
-POINTER_FIELDS = (
+# Single-sourced from payz.aioz_adapter.POINTER_FIELDS (imported above).
+assert POINTER_FIELDS == (
     "attempt_id",
     "outcome",
     "source",

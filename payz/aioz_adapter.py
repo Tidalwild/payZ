@@ -6,6 +6,7 @@ Binding thesis
 - Agent seat may only POST /v1/propose on loopback.
 - Allow / inspect stay human (or test harness with human token).
 - Ledger pointer is a JSON cite: attempt_id + outcome (+ optional being/machine).
+- HTTP envelope `{ok, pointer}` is what aioZ `cite_from_response` strips (#819).
 - No Link plugin on Bot. No Stripe key on Bot. Recording Link first.
 
 Typical flow (M2 acceptance)::
@@ -30,6 +31,19 @@ from typing import Any, Optional
 from .world_link import NOT_LANDED, status_to_landed
 
 
+# Locked to aioZ userspace/payz_cite.POINTER_FIELDS (cite_from_response strip).
+POINTER_FIELDS = (
+    "attempt_id",
+    "outcome",
+    "source",
+    "being_id",
+    "machine_id",
+    "to",
+    "cents",
+    "note",
+)
+
+
 @dataclass(frozen=True)
 class LedgerPointer:
     """Cite for an aioZ ledger row. Pointer only — money stays in payZ."""
@@ -44,19 +58,8 @@ class LedgerPointer:
     note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        # Key order matches aioZ userspace/payz_cite.POINTER_FIELDS.
         raw = asdict(self)
-        order = (
-            "attempt_id",
-            "outcome",
-            "source",
-            "being_id",
-            "machine_id",
-            "to",
-            "cents",
-            "note",
-        )
-        return {k: raw[k] for k in order}
+        return {k: raw[k] for k in POINTER_FIELDS}
 
     def to_json(self) -> str:
         # Preserve POINTER_FIELDS order (do not sort_keys).
