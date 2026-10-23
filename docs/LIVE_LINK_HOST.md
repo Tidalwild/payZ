@@ -1,6 +1,15 @@
 # M3 prep — Live Link on the kernel host only
 
-**Status.** Prep / runbook only. Default path stays recording. No live Link API calls in tests. No default-on live path.
+**Status.** Founder unlocked live Link on the Mac Studio kernel host on **2026-10-23 HKT** (chat t128u).
+
+Host facts (not secrets):
+- `link-cli` 0.30.0 at nvm Node 22 PATH (`which link-cli`)
+- `~/.payz/host.env` sets `PAYZ_LINK_LIVE=1` (mode 600)
+- Marker: `~/.payz/UNLOCKED_LIVE_LINK.json`
+- Default recording path unchanged unless you serve with `--world link-live` after sourcing `host.env`
+- `link-cli auth status` must show authenticated before the first live create; device login is a human step in the Link app
+
+No live Link API calls in unit tests. No default-on live path. Bot still must not carry Link plugin / Stripe secret / card-in-model.
 
 ## Unlock conditions (founder)
 
