@@ -140,14 +140,25 @@ class LinkWorld:
         rid = self.by_attempt.get(attempt_id)
         if rid and not self.live:
             self.rec.set_status(rid, status)
+            self._save()
 
     def _save(self) -> None:
         if not self.map_path:
             return
-        self.map_path.write_text(json.dumps({"by_attempt": {str(k): v for k, v in self.by_attempt.items()}}))
+        payload = {
+            "by_attempt": {str(k): v for k, v in self.by_attempt.items()},
+            # Persist recording reqs so CLI inspect --link-status works across processes.
+            "reqs": self.rec.reqs,
+            "n": self.rec._n,
+        }
+        self.map_path.write_text(json.dumps(payload))
 
     def _load(self) -> None:
         if not self.map_path or not self.map_path.exists():
             return
         raw = json.loads(self.map_path.read_text())
         self.by_attempt = {int(k): v for k, v in raw.get("by_attempt", {}).items()}
+        reqs = raw.get("reqs") or {}
+        if isinstance(reqs, dict):
+            self.rec.reqs = {str(k): v for k, v in reqs.items() if isinstance(v, dict)}
+            self.rec._n = int(raw.get("n") or len(self.rec.reqs))

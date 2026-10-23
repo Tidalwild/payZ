@@ -118,3 +118,16 @@ class LinkPathTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_recording_status_persists_across_reload(tmp_path):
+    """CLI loads a fresh LinkWorld per process; map must carry req status."""
+    map_path = tmp_path / "map.json"
+    w = LinkWorld(live=False, map_path=map_path)
+    rid = w.rec.create("starlink.com", 500, "USD", "t")
+    w.by_attempt[1] = rid
+    w._save()
+    w.set_status(1, "succeeded")
+    w2 = LinkWorld(live=False, map_path=map_path)
+    assert w2.by_attempt[1] == rid
+    assert w2.inspect_remote(1) is True
