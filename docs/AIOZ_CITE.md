@@ -69,6 +69,6 @@ payZ HTTP returns:
 {"ok": true, "pointer": { ...LedgerPointer... }}
 ```
 
-aioZ strips with `pointer_from_response` / `cite_from_response` (aioZ #819).
+aioZ strips with `pointer_from_response` / `cite_from_response` (aioZ #819 tip `d2beee35`+).
 On failure payZ returns `{"ok": false, "refuse": "..."}` — aioZ raises `BadPointer`.
 Goldens: `fixtures/response.ok_sent.json`, `fixtures/response.not_ok.json`.

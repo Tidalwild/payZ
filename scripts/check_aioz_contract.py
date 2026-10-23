@@ -49,6 +49,22 @@ def main() -> int:
             drifts.append({"pair": [a, b], "types": {"payZ": ta, "aioZ": tb}})
         if A.get("outcome") != B.get("outcome"):
             drifts.append({"pair": [a, b], "outcome": [A.get("outcome"), B.get("outcome")]})
+    # Field order must match aioZ POINTER_FIELDS (cite_from_response strip).
+    ORDER = [
+        "attempt_id", "outcome", "source", "being_id", "machine_id", "to", "cents", "note",
+    ]
+    for a, b in pairs:
+        A = json.loads((PAY / a).read_text())
+        B = json.loads((aioz / b).read_text())
+        if list(A.keys()) != ORDER:
+            drifts.append({"pair": [a, "payZ"], "key_order": list(A.keys())})
+        if list(B.keys()) != ORDER:
+            drifts.append({"pair": [b, "aioZ"], "key_order": list(B.keys())})
+    env = json.loads((PAY / "response.ok_sent.json").read_text())
+    if list(env.keys()) != ["ok", "pointer"]:
+        drifts.append({"response.ok_sent": "bad envelope keys", "got": list(env.keys())})
+    if list(env["pointer"].keys()) != ORDER:
+        drifts.append({"response.ok_sent.pointer": "bad key_order", "got": list(env["pointer"].keys())})
     out = {
         "ok": bool(sent_eq and ok_eq and bad_eq and not drifts),
         "aioz": str(aioz),
