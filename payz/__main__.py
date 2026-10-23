@@ -71,6 +71,11 @@ def main() -> None:
 
     ptr = sub.add_parser("pointer", help="export {ok,pointer} envelope for aioZ cite_from_response")
     ptr.add_argument("--id", type=int, required=True)
+    ptr.add_argument(
+        "--out",
+        default=None,
+        help="write envelope JSON to this path (aioZ cite_from_response input)",
+    )
 
     ins = sub.add_parser("inspect")
     ins.add_argument("--id", type=int, required=True)
@@ -139,6 +144,8 @@ def main() -> None:
             out = {"ok": False, "refuse": "missing_attempt"}
         else:
             out = {"ok": True, "pointer": ledger_pointer_from_attempt(row).to_dict()}
+        if args.out:
+            Path(args.out).write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     elif args.cmd == "inspect":
         if args.link_status is not None and hasattr(k.world, "set_status"):
             k.world.set_status(args.id, args.link_status)

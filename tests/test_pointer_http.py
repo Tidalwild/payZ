@@ -550,5 +550,37 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(out["refuse"], "bad_id")
 
 
+    def test_cli_pointer_out_file(self):
+        import os
+        import subprocess
+        import sys
+
+        home = Path(tempfile.mkdtemp())
+        env = {**os.environ, "HOME": str(home)}
+        out_path = home / "envelope.json"
+
+        def run(*extra):
+            return subprocess.run(
+                [sys.executable, "-m", "payz", "--world", "ack", *extra],
+                cwd=str(Path(__file__).resolve().parents[1]),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertEqual(run("grant", "--to", "@alice", "--cents", "100", "--uses", "1").returncode, 0)
+        self.assertEqual(run("propose", "--to", "@alice", "--cents", "100").returncode, 0)
+        allow = run("allow")
+        aid = json.loads(allow.stdout)["send"]["attempt"]["id"]
+        ptr = run("pointer", "--id", str(aid), "--out", str(out_path))
+        self.assertEqual(ptr.returncode, 0, ptr.stderr)
+        self.assertTrue(out_path.is_file())
+        body = json.loads(out_path.read_text())
+        self.assertEqual(list(body.keys()), ["ok", "pointer"])
+        self.assertEqual(body["pointer"]["outcome"], "Sent")
+        self.assertEqual(list(body["pointer"].keys()), list(POINTER_FIELDS))
+
+
 if __name__ == "__main__":
     unittest.main()

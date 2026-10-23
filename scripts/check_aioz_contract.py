@@ -18,11 +18,44 @@ CANDIDATES = [
 ]
 
 
+
+def _local_envelope_orders() -> list[dict]:
+    """payZ-only: all response.*.json envelopes keep POINTER_FIELDS order."""
+    sys.path.insert(0, str(ROOT))
+    from payz.aioz_adapter import POINTER_FIELDS
+
+    order = list(POINTER_FIELDS)
+    drifts = []
+    for name in (
+        "response.ok_sent.json",
+        "response.ok_uncertain.json",
+        "response.ok_not_sent.json",
+    ):
+        path = PAY / name
+        if not path.is_file():
+            drifts.append({"missing": name})
+            continue
+        env = json.loads(path.read_text())
+        if list(env.keys()) != ["ok", "pointer"]:
+            drifts.append({name: "bad envelope keys", "got": list(env.keys())})
+            continue
+        if list(env["pointer"].keys()) != order:
+            drifts.append({name: "bad pointer key_order", "got": list(env["pointer"].keys())})
+    return drifts
+
+
 def main() -> int:
+    local_drifts = _local_envelope_orders()
     aioz = next((p for p in CANDIDATES if p.is_dir()), None)
     if aioz is None:
-        print(json.dumps({"ok": True, "skipped": True, "reason": "no aioZ payz_cite"}))
-        return 0
+        out = {
+            "ok": not local_drifts,
+            "skipped": True,
+            "reason": "no aioZ payz_cite",
+            "local_envelope_drifts": local_drifts,
+        }
+        print(json.dumps(out, indent=2))
+        return 0 if out["ok"] else 1
     sent_eq = json.loads((PAY / "ledger_pointer.sent.json").read_text()) == json.loads(
         (aioz / "pointer.sent.json").read_text()
     )
@@ -72,7 +105,7 @@ def main() -> int:
     if list(env["pointer"].keys()) != ORDER:
         drifts.append({"response.ok_sent.pointer": "bad key_order", "got": list(env["pointer"].keys())})
     out = {
-        "ok": bool(sent_eq and not_sent_eq and uncertain_eq and ok_eq and bad_eq and not drifts),
+        "ok": bool(sent_eq and not_sent_eq and uncertain_eq and ok_eq and bad_eq and not drifts and not local_drifts),
         "aioz": str(aioz),
         "sent_exact": sent_eq,
         "not_sent_exact": not_sent_eq,
@@ -80,6 +113,7 @@ def main() -> int:
         "response_ok_sent_exact": ok_eq,
         "response_not_ok_exact": bad_eq,
         "drifts": drifts,
+        "local_envelope_drifts": local_drifts,
     }
     print(json.dumps(out, indent=2))
     return 0 if out["ok"] else 1

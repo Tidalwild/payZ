@@ -349,5 +349,38 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertEqual(out["pointer"]["outcome"], "NotSent")
 
 
+    def test_pointer_missing_id_bad(self):
+        _, _, c, _ = self._box()
+        code, out = c.handle("GET", "/v1/pointer", "human", {})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+        code, out = c.handle("POST", "/v1/pointer", "human", {})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+
+    def test_pointer_negative_id_bad(self):
+        _, _, c, _ = self._box()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": -1})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+
+    def test_inspect_link_status_then_pointer_via_http_query(self):
+        """Full HTTP path: inspect with link_status + GET ?id=."""
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 300)
+        ad.grant("starlink.com", 300, uses=1)
+        ad.propose("starlink.com", 300, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        closed = ad._request(
+            "POST", "/v1/inspect", "human", "H", {"id": aid, "link_status": "succeeded"}
+        )
+        self.assertEqual(closed[0], 200)
+        self.assertEqual(closed[1]["attempt"]["outcome"], "Sent")
+        code, body = ad._request("GET", f"/v1/pointer?id={aid}", "human", "H", None)
+        self.assertEqual(code, 200)
+        self.assertEqual(body["pointer"]["outcome"], "Sent")
+        self.assertEqual(list(body["pointer"].keys()), list(POINTER_FIELDS))
+
+
 if __name__ == "__main__":
     unittest.main()
