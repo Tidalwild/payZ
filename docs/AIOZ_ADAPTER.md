@@ -66,6 +66,7 @@ payZ exports; aioZ cites. **No payZ import on the aioZ side.**
 ```bash
 python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr
 python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both  # Sent+NotSent+Uncertain kit
+python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail  # same envelopes from status map
 python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr/pointer.json
 # → /tmp/payz-ptr/pointer.json  ==  {"ok": true, "pointer": <LedgerPointer>}
 # aioZ: cite_from_response(ledger, json.load(open("pointer.json")))
@@ -79,8 +80,9 @@ Sibling recipe: [AIOZ_CITE.md](AIOZ_CITE.md).
 
 ```bash
 python3 -m unittest tests.test_aioz_adapter -v
-python3 scripts/t12b_recording_rail.py
-python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr
+python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail
+python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both
+python3 scripts/validate_pointer_envelope.py /tmp/payz-ptr/pointer.json
 ```
 
 Sibling cite recipe (no import): [AIOZ_CITE.md](AIOZ_CITE.md).

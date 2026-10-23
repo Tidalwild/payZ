@@ -641,5 +641,98 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertEqual(via[0], 403)
 
 
+    def test_put_delete_pointer_no_route(self):
+        """PUT/DELETE /v1/pointer are not routes (GET+POST only)."""
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        for method in ("PUT", "DELETE", "PATCH"):
+            code, out = c.handle(method, "/v1/pointer", "human", {"id": aid})
+            self.assertEqual(code, 404, method)
+            self.assertEqual(out.get("refuse"), "no_route")
+
+    def test_double_allow_maybe_double_keeps_first_pointer(self):
+        """Re-Ask while prior Uncertain: new attempt id; first pointer unchanged."""
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=2)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        a1 = ad.allow()
+        self.assertTrue(a1.get("ok"))
+        aid = a1["send"]["attempt"]["id"]
+        a2 = ad.allow()
+        self.assertTrue(a2.get("ok"))
+        self.assertTrue(a2["ask"].get("maybe_double"))
+        aid2 = a2["send"]["attempt"]["id"]
+        self.assertNotEqual(aid, aid2)
+        w.set_status(aid, "succeeded")
+        ad.inspect(aid)
+        code, ptr = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(ptr["pointer"]["outcome"], "Sent")
+        self.assertEqual(ptr["pointer"]["attempt_id"], aid)
+        # second attempt still Uncertain until inspected
+        code2, ptr2 = c.handle("GET", "/v1/pointer", "human", {"id": aid2})
+        self.assertEqual(code2, 200)
+        self.assertEqual(ptr2["pointer"]["outcome"], "Uncertain")
+
+    def test_agent_cannot_set_link_status(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        code, out = c.handle(
+            "POST", "/v1/inspect", "agent", {"id": aid, "link_status": "succeeded"}
+        )
+        self.assertEqual(code, 403)
+        self.assertEqual(out.get("refuse"), "human_only")
+        code, ptr = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(ptr["pointer"]["outcome"], "Uncertain")
+
+    def test_canceled_then_pointer_not_sent_via_http(self):
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "canceled")
+        ad.inspect(aid)
+        via = ad._request("GET", f"/v1/pointer?id={aid}", "human", "H", None)
+        self.assertEqual(via[0], 200)
+        self.assertEqual(via[1]["pointer"]["outcome"], "NotSent")
+        # agent still 403
+        via_a = ad._request("GET", f"/v1/pointer?id={aid}", "agent", "A", None)
+        self.assertEqual(via_a[0], 403)
+
+    def test_recording_rail_out_dir_envelopes_validate(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        root = Path(__file__).resolve().parents[1]
+        td = Path(tempfile.mkdtemp())
+        p = subprocess.run(
+            [sys.executable, str(root / "scripts" / "t12b_recording_rail.py"), "--out-dir", str(td)],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        for name in ("pointer.json", "response.sent.json", "response.not_sent.json", "response.uncertain.json"):
+            v = subprocess.run(
+                [sys.executable, str(root / "scripts" / "validate_pointer_envelope.py"), str(td / name)],
+                cwd=str(root),
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertEqual(v.returncode, 0, name + " " + v.stdout + v.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
