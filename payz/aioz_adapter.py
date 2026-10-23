@@ -44,7 +44,19 @@ class LedgerPointer:
     note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        # Key order matches aioZ userspace/payz_cite.POINTER_FIELDS.
+        raw = asdict(self)
+        order = (
+            "attempt_id",
+            "outcome",
+            "source",
+            "being_id",
+            "machine_id",
+            "to",
+            "cents",
+            "note",
+        )
+        return {k: raw[k] for k in order}
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), sort_keys=True)

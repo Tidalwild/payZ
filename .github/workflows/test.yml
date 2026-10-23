@@ -18,3 +18,5 @@ jobs:
         run: python3 scripts/t12b_recording_rail.py
       - name: HTTP serve smoke
         run: python3 scripts/t12b_http_smoke.py
+      - name: aioZ cite contract (skip if no sibling tree)
+        run: python3 scripts/check_aioz_contract.py

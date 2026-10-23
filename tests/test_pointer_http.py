@@ -403,5 +403,20 @@ class PointerHttpTests(unittest.TestCase):
             )
 
 
+    def test_to_dict_key_order(self):
+        from payz.aioz_adapter import LedgerPointer
+
+        ptr = LedgerPointer(
+            attempt_id=1,
+            outcome="Sent",
+            being_id="andy",
+            machine_id="studio-1",
+            to="starlink.com",
+            cents=8000,
+            note="remote landed",
+        )
+        self.assertEqual(list(ptr.to_dict().keys()), list(POINTER_FIELDS))
+
+
 if __name__ == "__main__":
     unittest.main()
