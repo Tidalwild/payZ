@@ -734,5 +734,54 @@ class PointerEdgeRushTests(unittest.TestCase):
             self.assertEqual(v.returncode, 0, name + " " + v.stdout + v.stderr)
 
 
+    def test_denied_status_pointer_not_sent_http(self):
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "denied")
+        ad.inspect(aid)
+        via = ad._request("GET", f"/v1/pointer?id={aid}", "human", "H", None)
+        self.assertEqual(via[0], 200)
+        self.assertEqual(via[1]["pointer"]["outcome"], "NotSent")
+
+    def test_approved_status_stays_uncertain_until_succeeded(self):
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "approved")
+        ad.inspect(aid)
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Uncertain")
+
+    def test_pointer_e2e_export_script_exit_zero(self):
+        import subprocess, sys, tempfile
+        root = Path(__file__).resolve().parents[1]
+        td = Path(tempfile.mkdtemp())
+        p = subprocess.run(
+            [sys.executable, str(root / "scripts" / "pointer_e2e_export.py"),
+             "--out-dir", str(td), "--status", "succeeded"],
+            cwd=str(root), capture_output=True, text=True, timeout=45,
+        )
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue((td / "pointer.json").is_file())
+
+    def test_agent_pocket_get_ok_pointer_still_403(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        code, out = c.handle("GET", "/v1/pocket", "agent", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(out.get("ok"))
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        code, out = c.handle("GET", "/v1/pointer", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()

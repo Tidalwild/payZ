@@ -44,6 +44,7 @@ Allow / inspect from aioZ.
 python3 -m unittest discover -s tests -q
 python3 scripts/t12b_http_smoke.py
 python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr
+python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail
 ```
 
 ## Cross-check (Studio)

@@ -15,7 +15,7 @@ kernel → retrieve = inspect_remote → Sent | NotSent | still unknown
 ```bash
 python3 -m payz --world link serve
 python3 -m unittest discover -s tests -v
-python3 scripts/t12b_recording_rail.py
+python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail
 ```
 
 Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin on the Bot.

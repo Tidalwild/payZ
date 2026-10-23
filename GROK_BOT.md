@@ -74,4 +74,4 @@ python3 -m payz --world link pointer --id 1
 
 ## Pointer → aioZ (recording only)
 
-`python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both` writes `{ok,pointer}` for aioZ `cite_from_response`. No live Link. No Bot Link plugin.
+`python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both` and `python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail` write `{ok,pointer}` for aioZ `cite_from_response`. No live Link. No Bot Link plugin.

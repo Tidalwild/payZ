@@ -81,6 +81,7 @@ Agent seat → 403. Goldens: `fixtures/ledger_pointer.*.json` + `fixtures/respon
 ```bash
 # In-process status map (M1)
 python3 scripts/t12b_recording_rail.py
+python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail  # {ok,pointer} kit
 # HTTP serve smoke on ephemeral port (M5) — propose → Allow → inspect → Sent|NotSent
 python3 scripts/t12b_http_smoke.py
 python3 -m unittest discover -s tests -v
