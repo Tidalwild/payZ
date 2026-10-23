@@ -530,5 +530,13 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(out["pointer"]["outcome"], "Sent")
 
 
+    def test_pointer_float_id_bad(self):
+        _, _, c, _, _ = self._closed_sent()
+        # int("1.5") raises → bad_id
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": "1.5"})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+
+
 if __name__ == "__main__":
     unittest.main()
