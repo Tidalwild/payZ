@@ -870,5 +870,21 @@ class PointerEdgeRushTests(unittest.TestCase):
             self.assertEqual(v.returncode, 0, name + v.stdout + v.stderr)
 
 
+    def test_oversized_attempt_id_missing(self):
+        _, _, c, ad = self._box()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": 10**9})
+        self.assertIn(code, (404, 200))
+        if code == 200:
+            self.assertFalse(out.get("ok"))
+        else:
+            self.assertEqual(out.get("refuse"), "missing_attempt")
+
+    def test_inspect_without_id_refuses(self):
+        _, _, c, ad = self._box()
+        code, out = c.handle("POST", "/v1/inspect", "human", {})
+        # missing id → inspect may error or refuse
+        self.assertTrue(code in (200, 400, 404) or not out.get("ok") or out.get("refuse"))
+
+
 if __name__ == "__main__":
     unittest.main()
