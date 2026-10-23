@@ -25,3 +25,5 @@ Operator dry-run: [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md).
 aioZ adapter (pointer only): [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md).
 HTTP pointer export (human): `GET /v1/pointer?id=` — aioZ cites; does not import payZ. Fixtures: `fixtures/ledger_pointer.*.json`.
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
+CI: `.github/workflows/test.yml` runs unittest + both recording smokes on push/PR.
+Pointer CLI: `python3 -m payz --world link pointer --id 1` (human host; aioZ cites JSON).

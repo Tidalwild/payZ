@@ -23,3 +23,7 @@ Spend judgment layer: propose under cap; human Allow only; Uncertain ≠ retry u
 | M3 | Live Link host prep only | **held** — prep only [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md); no live unlock |
 | M6 | aioZ-side cite — landing on Tidalwild/aioZ (separate repo; no payZ import) | in progress — payZ ships HTTP `/v1/pointer` + golden fixtures; aioZ cite is separate founder slice |
 | T12-x | X Money | held |
+
+## Tip / merge
+
+Branch `zephyr/m0-honest-tip` on [PR #1](https://github.com/Tidalwild/payZ/pull/1). **Do not merge to `main` until founder freezes tip** — even when suite is green. M6 aioZ cite lands in Tidalwild/aioZ separately (no payZ import).

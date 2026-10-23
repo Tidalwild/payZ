@@ -25,6 +25,10 @@
   <button>propose (human)</button>
 </form>
 <button id="allow">Allow (human Ask + kernel send)</button>
+<form id="pointer">
+  <label>attempt id <input name="id" type="number" value="1" min="1"></label>
+  <button>export LedgerPointer (human)</button>
+</form>
 <button id="refresh">refresh</button>
 <pre id="out">loading</pre>
 <script>
@@ -61,6 +65,12 @@ document.getElementById("propose").onsubmit = async (e) => {
   show();
 };
 document.getElementById("allow").onclick = async () => { await api("/v1/allow", {}); show(); };
+document.getElementById("pointer").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = +new FormData(e.target).get("id");
+  const out = await api("/v1/pointer?id=" + id);
+  document.getElementById("out").textContent = JSON.stringify(out, null, 2);
+};
 document.getElementById("refresh").onclick = show;
 show();
 </script>

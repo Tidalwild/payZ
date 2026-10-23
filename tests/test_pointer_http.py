@@ -234,5 +234,42 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(json.loads(missing.stdout)["refuse"], "missing_attempt")
 
 
+    def test_get_query_string_via_http(self):
+        """Raw urllib GET /v1/pointer?id= parses query (not only Console.handle body)."""
+        _, w, _, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        # Uncertain still exportable
+        out = ad.pointer(aid)
+        self.assertEqual(out["_http"], 200)
+        self.assertEqual(out["pointer"]["outcome"], "Uncertain")
+        w.set_status(aid, "succeeded")
+        ad.inspect(aid)
+        out2 = ad.pointer(aid)
+        self.assertEqual(out2["pointer"]["outcome"], "Sent")
+
+    def test_bad_id_string_via_handle(self):
+        _, _, c, _ = self._box()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": "nope"})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+
+    def test_inspect_closed_then_pointer_stable(self):
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "canceled")
+        closed = ad.inspect(aid)
+        self.assertEqual(closed["attempt"]["outcome"], Outcome.NOT_SENT.value)
+        # second inspect refuses (not Uncertain); pointer still exports NotSent
+        again = ad.inspect(aid)
+        self.assertFalse(again.get("ok"))
+        code, out = c.handle("POST", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "NotSent")
+
+
 if __name__ == "__main__":
     unittest.main()
