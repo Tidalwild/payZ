@@ -71,3 +71,7 @@ Agent seat gets 403. aioZ appends this JSON as a ledger cite; it does not import
 ```bash
 python3 -m payz --world link pointer --id 1
 ```
+
+## Pointer → aioZ (recording only)
+
+`python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both` writes `{ok,pointer}` for aioZ `cite_from_response`. No live Link. No Bot Link plugin.

@@ -142,6 +142,34 @@ class PointerE2eExportTests(unittest.TestCase):
         self.assertEqual(live["pointer"]["outcome"], "Uncertain")
 
 
+    def test_both_kit_cite_from_response_sent_and_not_sent(self):
+        """aioZ cite_from_response accepts both envelopes from --both kit."""
+        import importlib
+        import sys as _sys
+
+        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        if not init.is_file():
+            self.skipTest("aioZ payz_cite not present")
+        userspace = str(init.parent.parent)
+        if userspace not in _sys.path:
+            _sys.path.insert(0, userspace)
+        mod = importlib.import_module("payz_cite")
+
+        proc, td = self._run("--both")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        with tempfile.TemporaryDirectory() as ledger_td:
+            ledger = Path(ledger_td) / "ledger.jsonl"
+            sent_env = json.loads((td / "response.sent.json").read_text())
+            not_env = json.loads((td / "response.not_sent.json").read_text())
+            row1 = mod.cite_from_response(str(ledger), sent_env)
+            row2 = mod.cite_from_response(str(ledger), not_env)
+            self.assertEqual(row1["outcome"], "Sent")
+            self.assertEqual(row2["outcome"], "NotSent")
+            self.assertEqual(row1["source"], "payZ")
+            lines = ledger.read_text().strip().splitlines()
+            self.assertEqual(len(lines), 2)
+
+
 class PointerEdgeRushTests(unittest.TestCase):
     """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
 
@@ -380,6 +408,48 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(body["pointer"]["outcome"], "Sent")
         self.assertEqual(list(body["pointer"].keys()), list(POINTER_FIELDS))
+
+
+    def test_second_attempt_pointer_id(self):
+        """Two Allows → pointer id=2 resolves independently."""
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 500, uses=2)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        a1 = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(a1, "succeeded")
+        ad.inspect(a1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        a2 = ad.allow()["send"]["attempt"]["id"]
+        self.assertNotEqual(a1, a2)
+        self.assertEqual(a2, a1 + 1)
+        # a2 still Uncertain
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": a2})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Uncertain")
+        self.assertEqual(out["pointer"]["attempt_id"], a2)
+        # a1 still Sent
+        code, out1 = c.handle("GET", "/v1/pointer", "human", {"id": a1})
+        self.assertEqual(out1["pointer"]["outcome"], "Sent")
+        w.set_status(a2, "denied")
+        ad.inspect(a2)
+        code, out2 = c.handle("POST", "/v1/pointer", "human", {"id": a2})
+        self.assertEqual(out2["pointer"]["outcome"], "NotSent")
+
+    def test_freeze_blocks_second_allow_first_pointer_intact(self):
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 8000)
+        ad.grant("starlink.com", 8000, uses=2)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        a1 = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(a1, "succeeded")
+        ad.inspect(a1)
+        ad.freeze_pocket()
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        blocked = ad.allow()
+        self.assertFalse(blocked.get("ok"))
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": a1})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Sent")
 
 
 if __name__ == "__main__":
