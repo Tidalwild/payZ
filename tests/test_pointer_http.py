@@ -538,5 +538,12 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(out["refuse"], "bad_id")
 
 
+    def test_pointer_empty_string_id(self):
+        _, _, c, _, _ = self._closed_sent()
+        code, out = c.handle("POST", "/v1/pointer", "human", {"id": ""})
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "bad_id")
+
+
 if __name__ == "__main__":
     unittest.main()

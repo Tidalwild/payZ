@@ -29,3 +29,7 @@ Spend judgment layer: propose under cap; human Allow only; Uncertain ≠ retry u
 Branch `zephyr/m0-honest-tip` on [PR #1](https://github.com/Tidalwild/payZ/pull/1). **Do not merge to `main` until founder freezes tip** — even when suite is green. M6 aioZ cite lands in Tidalwild/aioZ separately (no payZ import).
 
 Current tip (payZ-side hardening): see branch tip; suite target ≥60 green.
+
+## Hour tip (payZ-side M6)
+
+Branch tip tracks PR #1. Goldens exact vs aioZ #819 `d2beee35`. No merge until founder freeze.

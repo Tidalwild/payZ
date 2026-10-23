@@ -19,4 +19,5 @@ jobs:
       - name: HTTP serve smoke
         run: python3 scripts/t12b_http_smoke.py
       - name: aioZ cite contract (skip if no sibling tree)
+        # Exact goldens vs aioZ fixtures/payz_cite (cite_from_response envelope)
         run: python3 scripts/check_aioz_contract.py
