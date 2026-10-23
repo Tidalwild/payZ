@@ -68,7 +68,8 @@ document.getElementById("allow").onclick = async () => { await api("/v1/allow", 
 document.getElementById("pointer").onsubmit = async (e) => {
   e.preventDefault();
   const id = +new FormData(e.target).get("id");
-  const out = await api("/v1/pointer?id=" + id);
+  // POST body preferred; server also accepts GET ?id=
+  const out = await api("/v1/pointer", { id });
   document.getElementById("out").textContent = JSON.stringify(out, null, 2);
 };
 document.getElementById("refresh").onclick = show;

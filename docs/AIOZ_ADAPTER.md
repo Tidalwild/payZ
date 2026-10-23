@@ -44,6 +44,8 @@ HTTP export (human token; agent 403):
 GET  /v1/pointer?id=1
 POST /v1/pointer  {"id": 1}
 → {"ok": true, "pointer": <LedgerPointer>}
+
+Field order (locked, matches aioZ `POINTER_FIELDS`): `attempt_id`, `outcome`, `source`, `being_id`, `machine_id`, `to`, `cents`, `note`.
 ```
 
 Golden fixtures: `fixtures/ledger_pointer.sent.json` (+ `not_sent`, `uncertain`).
