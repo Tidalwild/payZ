@@ -21,14 +21,18 @@ Spend judgment layer: propose under cap; human Allow only; Uncertain ≠ retry u
 | M4 | Pocket binding (being/machine cap + freeze) | done 2026-10-23 |
 | M5 | HTTP serve recording smoke (propose→Allow→inspect) | done 2026-10-23 — [scripts/t12b_http_smoke.py](scripts/t12b_http_smoke.py) |
 | M3 | Live Link host prep only | **held** — prep only [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md); no live unlock |
-| M6 | aioZ-side cite — landing on Tidalwild/aioZ (separate repo; no payZ import) | payZ-side done — HTTP `/v1/pointer` + goldens + contract vs aioZ #819 `d2beee35` ([docs/AIOZ_CITE.md](docs/AIOZ_CITE.md)); aioZ cite remains separate founder slice |
+| M6 | aioZ-side cite — landing on Tidalwild/aioZ (separate repo; no payZ import) | payZ-side done — HTTP `/v1/pointer` + goldens + e2e export script + contract vs aioZ #819 `d2beee35` ([docs/AIOZ_CITE.md](docs/AIOZ_CITE.md)); aioZ cite remains separate founder slice |
 | T12-x | X Money | held |
 
 ## Tip / merge
 
 Branch `zephyr/m0-honest-tip` on [PR #1](https://github.com/Tidalwild/payZ/pull/1). **Do not merge to `main` until founder freezes tip** — even when suite is green. M6 aioZ cite lands in Tidalwild/aioZ separately (no payZ import).
 
-Current tip (payZ-side hardening): see branch tip; suite target ≥60 green.
+Current tip (payZ-side hardening): suite **88** green + `scripts/pointer_e2e_export.py` (--both kit). No merge.
+
+## Rush tip (pointer e2e export)
+
+`scripts/pointer_e2e_export.py` — propose→grant→Allow→inspect→GET `/v1/pointer` → write `pointer.json` envelope for aioZ `cite_from_response` (aioZ #819). `--both` writes Sent+NotSent+Uncertain kit. Agent 403 / ResourceWarning / freeze-thaw / pending_approval edges covered. Suite **88**. No merge.
 
 ## Hour tip (payZ-side M6)
 

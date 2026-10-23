@@ -1,0 +1,294 @@
+"""M6 rush — e2e pointer export script (writes envelopes for aioZ cite_from_response)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import warnings
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "pointer_e2e_export.py"
+
+from payz.aioz_adapter import POINTER_FIELDS
+
+
+class PointerE2eExportTests(unittest.TestCase):
+    def _run(self, *extra: str, out_dir: Path | None = None) -> tuple[subprocess.CompletedProcess, Path]:
+        td = Path(tempfile.mkdtemp()) if out_dir is None else out_dir
+        cmd = [sys.executable, str(SCRIPT), "--out-dir", str(td), *extra]
+        p = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=30)
+        return p, td
+
+    def test_export_sent_writes_envelope_files(self):
+        p, td = self._run("--status", "succeeded")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["outcome"], "Sent")
+        self.assertTrue(out["agent_cannot_pointer"])
+
+        env = json.loads((td / "pointer.json").read_text())
+        self.assertEqual(list(env.keys()), ["ok", "pointer"])
+        self.assertIs(env["ok"], True)
+        self.assertEqual(list(env["pointer"].keys()), list(POINTER_FIELDS))
+        self.assertEqual(env["pointer"]["outcome"], "Sent")
+        self.assertEqual(env["pointer"]["source"], "payZ")
+        self.assertEqual(env["pointer"]["being_id"], "andy")
+
+        # Uncertain mid-path also written
+        unc = json.loads((td / "response.uncertain.json").read_text())
+        self.assertEqual(unc["pointer"]["outcome"], "Uncertain")
+        self.assertEqual(unc["pointer"]["attempt_id"], env["pointer"]["attempt_id"])
+
+        sent = json.loads((td / "response.sent.json").read_text())
+        self.assertEqual(sent, env)
+        bare = json.loads((td / "pointer.sent.json").read_text())
+        self.assertEqual(bare, env["pointer"])
+
+    def test_export_denied_writes_not_sent(self):
+        p, td = self._run("--status", "denied")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["outcome"], "NotSent")
+        env = json.loads((td / "pointer.json").read_text())
+        self.assertEqual(env["pointer"]["outcome"], "NotSent")
+        self.assertTrue((td / "response.not_sent.json").is_file())
+        self.assertTrue((td / "pointer.not_sent.json").is_file())
+
+    def test_envelope_shape_matches_aioz_cite_from_response(self):
+        """If sibling aioZ payz_cite present, cite_from_response accepts live export."""
+        import importlib
+        import sys as _sys
+
+        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        if not init.is_file():
+            self.skipTest("aioZ payz_cite not present")
+        userspace = str(init.parent.parent)
+        if userspace not in _sys.path:
+            _sys.path.insert(0, userspace)
+        mod = importlib.import_module("payz_cite")
+
+        p, td = self._run("--status", "succeeded")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        env = json.loads((td / "pointer.json").read_text())
+        with tempfile.TemporaryDirectory() as ledger_td:
+            ledger = Path(ledger_td) / "ledger.jsonl"
+            row = mod.cite_from_response(str(ledger), env)
+            self.assertEqual(row["act"], "payz_cite")
+            self.assertEqual(row["outcome"], "Sent")
+            self.assertEqual(row["source"], "payZ")
+            self.assertEqual(row["attempt_id"], env["pointer"]["attempt_id"])
+            lines = ledger.read_text().strip().splitlines()
+            self.assertEqual(len(lines), 1)
+
+
+    def test_export_canceled_via_script(self):
+        p, td = self._run("--status", "canceled")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["outcome"], "NotSent")
+        env = json.loads((td / "pointer.json").read_text())
+        self.assertEqual(env["pointer"]["outcome"], "NotSent")
+
+
+    def test_export_both_kit(self):
+        p, td = self._run("--both")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["mode"], "both")
+        self.assertEqual(out["sent"]["outcome"], "Sent")
+        self.assertEqual(out["not_sent"]["outcome"], "NotSent")
+        env = json.loads((td / "pointer.json").read_text())
+        self.assertEqual(env["pointer"]["outcome"], "Sent")
+        self.assertTrue((td / "response.sent.json").is_file())
+        self.assertTrue((td / "response.not_sent.json").is_file())
+        self.assertTrue((td / "response.uncertain.json").is_file())
+
+
+class PointerEdgeRushTests(unittest.TestCase):
+    """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
+
+    def tearDown(self):
+        httpd = getattr(self, "_httpd", None)
+        if httpd is not None:
+            httpd.shutdown()
+            httpd.server_close()
+            self._httpd = None
+
+    def _box(self):
+        import tempfile
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        from payz.aioz_adapter import AiozPayAdapter
+        from payz.console import Console, make_handler
+        from payz.kernel import Kernel
+        from payz.world_link import LinkWorld
+
+        d = Path(tempfile.mkdtemp())
+        w = LinkWorld(live=False, map_path=d / "map.json")
+        k = Kernel(d / "tape.jsonl", w)
+        console = Console(k, "H", "A")
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(console))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self._httpd = httpd
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        ad = AiozPayAdapter(base, agent_token="A", human_token="H")
+        return k, w, console, ad
+
+    def test_agent_get_pointer_403_strict_http(self):
+        """Sabotage: agent seat GET /v1/pointer → HTTP 403 human_only."""
+        _, w, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 500, uses=1)
+        ad.propose("starlink.com", 500, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "succeeded")
+        ad.inspect(aid)
+        code, out = c.handle("GET", "/v1/pointer", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+        self.assertEqual(out["refuse"], "human_only")
+        self.assertIs(out["ok"], False)
+        # Raw HTTP path
+        via = ad._request("GET", f"/v1/pointer?id={aid}", "agent", "A", None)
+        self.assertEqual(via[0], 403)
+        self.assertEqual(via[1].get("refuse"), "human_only")
+
+    def test_agent_pointer_403_no_resource_warning(self):
+        _, _, _, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            code, out = ad._request("GET", f"/v1/pointer?id={aid}", "agent", "A", None)
+            self.assertEqual(code, 403)
+            self.assertEqual(out.get("refuse"), "human_only")
+            res = [w for w in caught if issubclass(w.category, ResourceWarning)]
+            self.assertEqual(res, [], msg=[str(w.message) for w in res])
+
+    def test_freeze_after_uncertain_pointer_still_exports(self):
+        """Freeze after Allow does not erase Uncertain pointer export."""
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 8000)
+        ad.grant("starlink.com", 8000, uses=1)
+        ad.propose("starlink.com", 8000, merchant="starlink.com")
+        allow = ad.allow()
+        aid = allow["send"]["attempt"]["id"]
+        self.assertEqual(allow["send"]["attempt"]["outcome"], "Uncertain")
+        freeze = ad.freeze_pocket()
+        self.assertTrue(freeze["ok"])
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Uncertain")
+        # New propose under freeze still allowed into queue, but Allow refuses
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        blocked = ad.allow()
+        self.assertFalse(blocked.get("ok"))
+
+    def test_thaw_then_allow_then_uncertain_pointer(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.freeze_pocket()
+        ad.grant("starlink.com", 500, uses=1)
+        ad.propose("starlink.com", 500, merchant="starlink.com")
+        blocked = ad.allow()
+        self.assertFalse(blocked.get("ok"))
+        thaw = ad.thaw_pocket()
+        self.assertTrue(thaw["ok"])
+        # Need a fresh propose after thaw (prior ask may be consumed/refused)
+        ad.propose("starlink.com", 500, merchant="starlink.com")
+        allow = ad.allow()
+        self.assertTrue(allow.get("ok"), allow)
+        aid = allow["send"]["attempt"]["id"]
+        self.assertEqual(allow["send"]["attempt"]["outcome"], "Uncertain")
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "Uncertain")
+
+    def test_uncertain_then_inspect_sent_pointer_stable(self):
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 200, uses=1)
+        ad.propose("starlink.com", 200, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        code, unc = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(unc["pointer"]["outcome"], "Uncertain")
+        w.set_status(aid, "succeeded")
+        closed = ad.inspect(aid)
+        self.assertEqual(closed["attempt"]["outcome"], "Sent")
+        code, sent = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(sent["pointer"]["outcome"], "Sent")
+        self.assertEqual(sent["pointer"]["attempt_id"], unc["pointer"]["attempt_id"])
+        # Second pointer call stable
+        code, again = c.handle("POST", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(again["pointer"], sent["pointer"])
+
+
+    def test_pending_approval_inspect_pointer_stays_uncertain(self):
+        """pending_approval / approved stay unknown → pointer Uncertain."""
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 100, uses=2)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        for status in ("pending_approval", "approved"):
+            w.set_status(aid, status)
+            closed = ad.inspect(aid)
+            if closed.get("ok"):
+                self.assertEqual(closed["attempt"]["outcome"], "Uncertain")
+            code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+            self.assertEqual(code, 200)
+            self.assertEqual(out["pointer"]["outcome"], "Uncertain", msg=status)
+
+    def test_expired_status_pointer_not_sent(self):
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "expired")
+        closed = ad.inspect(aid)
+        self.assertTrue(closed.get("ok"))
+        self.assertEqual(closed["attempt"]["outcome"], "NotSent")
+        code, out = c.handle("POST", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "NotSent")
+
+    def test_link_status_on_ack_world_refused(self):
+        """link_status body on non-recording world → 400 recording_only."""
+        import tempfile
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        from payz.aioz_adapter import AiozPayAdapter
+        from payz.console import Console, make_handler
+        from payz.kernel import Kernel
+        from payz.world import StubWorld
+
+        d = Path(tempfile.mkdtemp())
+        k = Kernel(d / "tape.jsonl", StubWorld())
+        console = Console(k, "H", "A")
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(console))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self._httpd = httpd
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        ad = AiozPayAdapter(base, agent_token="A", human_token="H")
+        ad.grant("@alice", 50, uses=1)
+        ad.propose("@alice", 50)
+        allow = ad.allow()
+        self.assertTrue(allow.get("ok"))
+        aid = allow["send"]["attempt"]["id"]
+        code, out = console.handle(
+            "POST", "/v1/inspect", "human", {"id": aid, "link_status": "succeeded"}
+        )
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "link_status_recording_only")
+
+
+if __name__ == "__main__":
+    unittest.main()

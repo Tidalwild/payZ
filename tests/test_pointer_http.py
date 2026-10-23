@@ -495,12 +495,17 @@ class PointerHttpTests(unittest.TestCase):
 
     def test_pointer_human_token_agent_seat_403(self):
         """Declared agent seat with human token → no_seat (seat() mismatch)."""
-        human, agent, c, ad, aid = self._closed_sent()
+        _, _, c, ad, aid = self._closed_sent()
         # seat() requires token+declared pair; human token + agent declared → None
-        self.assertIsNone(c.seat(human, "agent"))
+        self.assertIsNone(c.seat(c.human_token, "agent"))
+        self.assertIsNone(c.seat(c.agent_token, "human"))
         code, out = c.handle("GET", "/v1/pointer", None, {"id": aid})
         self.assertEqual(code, 401)
         self.assertEqual(out["refuse"], "no_seat")
+        # Explicit agent seat still 403 even with closed attempt
+        code, out = c.handle("GET", "/v1/pointer", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+        self.assertEqual(out["refuse"], "human_only")
 
 
     def test_check_aioz_contract_script(self):

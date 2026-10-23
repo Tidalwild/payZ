@@ -50,11 +50,36 @@ Field order (locked, matches aioZ `POINTER_FIELDS`): `attempt_id`, `outcome`, `s
 
 Golden fixtures: `fixtures/ledger_pointer.sent.json` (+ `not_sent`, `uncertain`).
 
+## Pointer → aioZ cite handoff (aioZ #819)
+
+payZ exports; aioZ cites. **No payZ import on the aioZ side.**
+
+1. Human seat fetches the envelope:
+   `GET /v1/pointer?id=<attempt_id>` → `{"ok": true, "pointer": {…}}`.
+2. aioZ `userspace/payz_cite.cite_from_response(ledger_path, envelope)` strips
+   `pointer` (same shape as `pointer_from_response`) and appends one ledger row
+   (`act: payz_cite`). See aioZ PR [#819](https://github.com/Tidalwild/aioZ/pull/819)
+   tip `d2beee35`+.
+3. Agent seat on `/v1/pointer` is **403** `human_only` — sabotage covered in suite.
+4. Live dry-run that writes the envelope file for step 2:
+
+```bash
+python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr
+python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both  # Sent+NotSent+Uncertain kit
+# → /tmp/payz-ptr/pointer.json  ==  {"ok": true, "pointer": <LedgerPointer>}
+# aioZ: cite_from_response(ledger, json.load(open("pointer.json")))
+```
+
+Field order locked to `POINTER_FIELDS` (shared with aioZ). Goldens:
+`fixtures/response.ok_sent.json`, `fixtures/response.not_ok.json`.
+Sibling recipe: [AIOZ_CITE.md](AIOZ_CITE.md).
+
 ## Local verify
 
 ```bash
 python3 -m unittest tests.test_aioz_adapter -v
 python3 scripts/t12b_recording_rail.py
+python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr
 ```
 
 Sibling cite recipe (no import): [AIOZ_CITE.md](AIOZ_CITE.md).
