@@ -27,6 +27,17 @@ REQUIRED_KEYS = {
     "cents",
     "note",
 }
+# Must match aioZ userspace/payz_cite.POINTER_FIELDS order exactly.
+POINTER_FIELDS = (
+    "attempt_id",
+    "outcome",
+    "source",
+    "being_id",
+    "machine_id",
+    "to",
+    "cents",
+    "note",
+)
 
 
 def start_server(kernel, human="H", agent="A"):
@@ -346,6 +357,50 @@ class PointerHttpTests(unittest.TestCase):
         bad = json.loads((FIXTURES / "response.not_ok.json").read_text())
         aio_bad = json.loads((aioz / "response.not_ok.json").read_text())
         self.assertEqual(bad, aio_bad)
+
+
+    def test_pointer_fields_match_aioz_tuple(self):
+        self.assertEqual(set(POINTER_FIELDS), REQUIRED_KEYS)
+        # Live export uses these keys (asdict order may differ; set equality is law)
+        _, _, c, ad, aid = self._closed_sent()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(set(out["pointer"]), set(POINTER_FIELDS))
+        # Envelope shape for aioZ cite_from_response / pointer_from_response
+        self.assertIs(out["ok"], True)
+        self.assertIn("pointer", out)
+        self.assertNotIn("refuse", out)
+
+    def test_aioz_validate_pointer_accepts_our_goldens(self):
+        """If sibling aioZ payz_cite is importable, validate our fixtures there."""
+        import importlib.util
+        import sys
+
+        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        if not init.is_file():
+            self.skipTest("aioZ payz_cite not present")
+        userspace = init.parent.parent
+        if str(userspace) not in sys.path:
+            sys.path.insert(0, str(userspace))
+        mod = importlib.import_module("payz_cite")
+        self.assertEqual(tuple(mod.POINTER_FIELDS), POINTER_FIELDS)
+        for name in (
+            "ledger_pointer.sent.json",
+            "ledger_pointer.not_sent.json",
+            "ledger_pointer.uncertain.json",
+        ):
+            raw = json.loads((FIXTURES / name).read_text())
+            cleaned = mod.validate_pointer(raw)
+            self.assertEqual(cleaned["outcome"], raw["outcome"])
+            self.assertEqual(cleaned["source"], "payZ")
+        # envelope path
+        env = json.loads((FIXTURES / "response.ok_sent.json").read_text())
+        ptr = mod.pointer_from_response(env)
+        self.assertEqual(ptr["attempt_id"], 1)
+        with self.assertRaises(mod.BadPointer):
+            mod.pointer_from_response(
+                json.loads((FIXTURES / "response.not_ok.json").read_text())
+            )
 
 
 if __name__ == "__main__":

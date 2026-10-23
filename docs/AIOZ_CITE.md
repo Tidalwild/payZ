@@ -60,3 +60,15 @@ When aioZ branch `zephyr/payz-ledger-cite-v0` is checked out at
 `sent` + HTTP `response.ok_sent` must match exactly. Other samples may differ in
 `to` / `cents` / `note` but must share keys and value types. Suite:
 `test_aioz_payz_cite_schema_contract`.
+
+## Envelope (aioZ `cite_from_response`)
+
+payZ HTTP returns:
+
+```json
+{"ok": true, "pointer": { ...LedgerPointer... }}
+```
+
+aioZ strips with `pointer_from_response` / `cite_from_response` (aioZ #819).
+On failure payZ returns `{"ok": false, "refuse": "..."}` — aioZ raises `BadPointer`.
+Goldens: `fixtures/response.ok_sent.json`, `fixtures/response.not_ok.json`.
