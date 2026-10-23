@@ -122,6 +122,15 @@ def run(out_dir: Path | None = None) -> dict:
             if not path.exists():
                 path.write_text(json.dumps(env, indent=2, ensure_ascii=False) + "\n")
                 files.append(name)
+            ok_name = {
+                "sent": "response.ok_sent.json",
+                "not_sent": "response.ok_not_sent.json",
+                "uncertain": "response.ok_uncertain.json",
+            }[stem]
+            ok_path = out_dir / ok_name
+            if not ok_path.exists():
+                ok_path.write_text(json.dumps(env, indent=2, ensure_ascii=False) + "\n")
+                files.append(ok_name)
             # also per-attempt
             per = out_dir / f"attempt_{row['attempt_id']}.{stem}.json"
             per.write_text(json.dumps(env, indent=2, ensure_ascii=False) + "\n")

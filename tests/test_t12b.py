@@ -120,6 +120,7 @@ class T12bRecordingTests(unittest.TestCase):
         out = json.loads(p.stdout)
         self.assertTrue(out["ok"])
         self.assertTrue((td / "response.sent.json").is_file())
+        self.assertTrue((td / "response.ok_sent.json").is_file())
         self.assertTrue((td / "response.not_sent.json").is_file())
         self.assertTrue((td / "response.uncertain.json").is_file())
         self.assertTrue((td / "pointer.json").is_file())

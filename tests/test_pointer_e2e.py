@@ -840,5 +840,35 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertNotEqual(code, 200)
 
 
+    def test_negative_cents_propose_refused(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 500)
+        ad.grant("starlink.com", 100, uses=1)
+        out = ad.propose("starlink.com", -1, merchant="starlink.com")
+        self.assertFalse(out.get("ok"))
+
+    def test_agent_grant_403(self):
+        _, _, c, ad = self._box()
+        code, out = c.handle("POST", "/v1/grant", "agent", {"to": "x.com", "cents": 100, "uses": 1})
+        self.assertEqual(code, 403)
+        self.assertEqual(out.get("refuse"), "human_only")
+
+    def test_rail_ok_aliases_validate(self):
+        import subprocess, sys, tempfile
+        root = Path(__file__).resolve().parents[1]
+        td = Path(tempfile.mkdtemp())
+        p = subprocess.run(
+            [sys.executable, str(root / "scripts" / "t12b_recording_rail.py"), "--out-dir", str(td)],
+            cwd=str(root), capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        for name in ("response.ok_sent.json", "response.ok_not_sent.json", "response.ok_uncertain.json"):
+            v = subprocess.run(
+                [sys.executable, str(root / "scripts" / "validate_pointer_envelope.py"), str(td / name)],
+                cwd=str(root), capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(v.returncode, 0, name + v.stdout + v.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
