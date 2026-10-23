@@ -122,7 +122,8 @@ def run() -> dict:
         assert ptr["pointer"]["being_id"] == "andy"
         agent_ptr = _req(base, "GET", f"/v1/pointer?id={aid}", "agent", AGENT, None)
         assert agent_ptr.get("ok") is False
-        assert agent_ptr.get("refuse") == "human_only" or agent_ptr.get("http") == 403
+        assert agent_ptr.get("http") == 403
+        assert agent_ptr.get("refuse") == "human_only"
 
         # NotSent path
         assert _req(

@@ -174,7 +174,8 @@ def run(out_dir: Path, link_status: str = "succeeded") -> dict:
         # Sabotage: agent seat cannot GET /v1/pointer
         agent_ptr = _req(base, "GET", f"/v1/pointer?id={aid}", "agent", AGENT, None)
         assert agent_ptr.get("ok") is False
-        assert agent_ptr.get("http") == 403 or agent_ptr.get("refuse") == "human_only"
+        assert agent_ptr.get("http") == 403
+        assert agent_ptr.get("refuse") == "human_only"
 
         return {
             "ok": True,

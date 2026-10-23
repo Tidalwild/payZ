@@ -170,6 +170,15 @@ class PointerE2eExportTests(unittest.TestCase):
             self.assertEqual(len(lines), 2)
 
 
+    def test_export_expired_via_script(self):
+        p, td = self._run("--status", "expired")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["outcome"], "NotSent")
+        self.assertEqual(json.loads((td / "pointer.json").read_text())["pointer"]["outcome"], "NotSent")
+
+
+
 class PointerEdgeRushTests(unittest.TestCase):
     """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
 
@@ -451,6 +460,41 @@ class PointerEdgeRushTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(out["pointer"]["outcome"], "Sent")
 
+
+    def test_bad_json_post_pointer(self):
+        """Malformed JSON body → 400 bad_json (HTTP path)."""
+        import urllib.error
+        import urllib.request
+
+        _, _, _, ad = self._box()
+        url = f"{ad.base_url}/v1/pointer"
+        req = urllib.request.Request(
+            url,
+            data=b"{not-json",
+            method="POST",
+            headers={
+                "content-type": "application/json",
+                "x-payz-seat": "human",
+                "x-payz-token": "H",
+            },
+        )
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(req, timeout=5)
+        self.assertEqual(cm.exception.code, 400)
+        body = json.loads(cm.exception.read().decode())
+        self.assertEqual(body.get("refuse"), "bad_json")
+        cm.exception.close()
+
+    def test_agent_cannot_thaw_or_freeze(self):
+        _, _, c, ad = self._box()
+        ad.bind_pocket("andy", "studio-1", 100)
+        code, out = c.handle("POST", "/v1/pocket/freeze", "agent", {})
+        self.assertEqual(code, 403)
+        self.assertEqual(out["refuse"], "human_only")
+        code, out = c.handle("POST", "/v1/pocket/thaw", "agent", {})
+        self.assertEqual(code, 403)
+        via = ad._request("POST", "/v1/pocket/freeze", "agent", "A", {})
+        self.assertEqual(via[0], 403)
 
 if __name__ == "__main__":
     unittest.main()
