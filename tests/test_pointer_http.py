@@ -241,6 +241,8 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(body["pointer"]["outcome"], "Sent")
         self.assertEqual(body["pointer"]["source"], "payZ")
         self.assertEqual(body["pointer"]["attempt_id"], aid)
+        self.assertEqual(list(body.keys()), ["ok", "pointer"])
+        self.assertEqual(list(body["pointer"].keys()), list(POINTER_FIELDS))
         missing = run("pointer", "--id", "99")
         self.assertEqual(json.loads(missing.stdout)["refuse"], "missing_attempt")
 
@@ -498,6 +500,15 @@ class PointerHttpTests(unittest.TestCase):
         code, out = c.handle("GET", "/v1/pointer", None, {"id": aid})
         self.assertEqual(code, 401)
         self.assertEqual(out["refuse"], "no_seat")
+
+
+    def test_check_aioz_contract_script(self):
+        import subprocess, sys
+        script = Path(__file__).resolve().parents[1] / "scripts" / "check_aioz_contract.py"
+        r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data.get("ok") or data.get("skipped"))
 
 
 if __name__ == "__main__":

@@ -69,7 +69,7 @@ def main() -> None:
     sub.add_parser("log")
     sub.add_parser("serve")
 
-    ptr = sub.add_parser("pointer", help="export LedgerPointer JSON for aioZ cite")
+    ptr = sub.add_parser("pointer", help="export {ok,pointer} envelope for aioZ cite_from_response")
     ptr.add_argument("--id", type=int, required=True)
 
     ins = sub.add_parser("inspect")
