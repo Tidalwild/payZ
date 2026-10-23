@@ -23,7 +23,7 @@ Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin
 
 Operator dry-run: [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md).
 aioZ adapter (pointer only): [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md). Cite recipe: [docs/AIOZ_CITE.md](docs/AIOZ_CITE.md).
-HTTP pointer export (human): `GET /v1/pointer?id=` — aioZ cites; does not import payZ. Fixtures: `fixtures/ledger_pointer.*.json`.
+HTTP pointer export (human only; agent 403): `GET|POST /v1/pointer` → `{ok, pointer}` for aioZ `cite_from_response` (aioZ #819 tip `d2beee35`+). Fixtures: `fixtures/ledger_pointer.*.json` + `fixtures/response.*.json` (exact match vs aioZ `fixtures/payz_cite`).
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
-CI: `.github/workflows/test.yml` runs unittest + both recording smokes on push/PR.
+CI: `.github/workflows/test.yml` runs unittest + both recording smokes + `scripts/check_aioz_contract.py` on push/PR.
 Pointer CLI: `python3 -m payz --world link pointer --id 1` (human host; aioZ cites JSON).

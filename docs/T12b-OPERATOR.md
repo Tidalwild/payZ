@@ -74,7 +74,7 @@ curl -sS "http://127.0.0.1:8787/v1/pointer?id=1" \
 # or: curl -sS -X POST http://127.0.0.1:8787/v1/pointer ... -d '{"id":1}'
 ```
 
-Agent seat → 403. Golden shapes: `fixtures/ledger_pointer.*.json`.
+Agent seat → 403. Goldens: `fixtures/ledger_pointer.*.json` + `fixtures/response.*.json` (exact vs aioZ `fixtures/payz_cite`, tip `d2beee35`+).
 
 ## Automated path
 
