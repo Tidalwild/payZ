@@ -23,4 +23,5 @@ Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin
 
 Operator dry-run: [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md).
 aioZ adapter (pointer only): [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md).
+HTTP pointer export (human): `GET /v1/pointer?id=` — aioZ cites; does not import payZ. Fixtures: `fixtures/ledger_pointer.*.json`.
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).

@@ -51,3 +51,15 @@ python3 -m payz --world link pocket-bind --being andy --machine studio-1 --cap-c
 python3 -m payz --world link pocket-freeze   # blocks Allow
 python3 -m payz --world link pocket-thaw     # human only
 ```
+
+## Ledger pointer (aioZ cites, does not import)
+
+After inspect (or while still Uncertain), human token only:
+
+```
+GET  /v1/pointer?id=<attempt_id>
+POST /v1/pointer   {"id": <attempt_id>}
+→ {"ok": true, "pointer": {attempt_id, outcome, source:"payZ", being_id, machine_id, to, cents, note}}
+```
+
+Agent seat gets 403. aioZ appends this JSON as a ledger cite; it does not import payZ or re-dispose money. Golden shapes: `fixtures/ledger_pointer.*.json`.

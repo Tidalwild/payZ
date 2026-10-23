@@ -20,5 +20,6 @@ Spend judgment layer: propose under cap; human Allow only; Uncertain ≠ retry u
 | M2 | aioZ adapter (propose + ledger pointer; this repo only) | done 2026-10-23 — [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md) |
 | M4 | Pocket binding (being/machine cap + freeze) | done 2026-10-23 |
 | M5 | HTTP serve recording smoke (propose→Allow→inspect) | done 2026-10-23 — [scripts/t12b_http_smoke.py](scripts/t12b_http_smoke.py) |
-| M3 | Live Link host prep only | prep — [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md) |
+| M3 | Live Link host prep only | **held** — prep only [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md); no live unlock |
+| M6 | aioZ-side cite — landing on Tidalwild/aioZ (separate repo; no payZ import) | in progress — payZ ships HTTP `/v1/pointer` + golden fixtures; aioZ cite is separate founder slice |
 | T12-x | X Money | held |

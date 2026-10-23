@@ -38,6 +38,16 @@ aioZ ledger     ← LedgerPointer JSON {attempt_id, outcome, source:"payZ", ...}
 
 Pointer only. Money disposition stays in payZ tape. aioZ cites; it does not re-dispose.
 
+HTTP export (human token; agent 403):
+
+```
+GET  /v1/pointer?id=1
+POST /v1/pointer  {"id": 1}
+→ {"ok": true, "pointer": <LedgerPointer>}
+```
+
+Golden fixtures: `fixtures/ledger_pointer.sent.json` (+ `not_sent`, `uncertain`).
+
 ## Local verify
 
 ```bash
