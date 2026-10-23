@@ -94,3 +94,14 @@ HTTP inspect on the recording rail accepts optional `link_status` (human seat on
 - Not X Money.
 - Not the official Bot Link plugin.
 - Not an aioZ capability grant (that is a **different** human ask — see [AIOZ_ADAPTER.md](AIOZ_ADAPTER.md)).
+
+## Pointer export for aioZ
+
+After a recording settle, export the cite envelope (human seat):
+
+```bash
+python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both
+# or: python3 -m payz --world link pointer --id 1 --out /tmp/pointer.json
+```
+
+Feed `pointer.json` to aioZ `cite_from_response`. Agent GET `/v1/pointer` → 403.

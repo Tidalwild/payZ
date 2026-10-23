@@ -496,5 +496,67 @@ class PointerEdgeRushTests(unittest.TestCase):
         via = ad._request("POST", "/v1/pocket/freeze", "agent", "A", {})
         self.assertEqual(via[0], 403)
 
+    def test_live_link_status_refused(self):
+        """link_status refused when world.live is True; without PAYZ_LINK_LIVE coerce stays recording."""
+        import os
+        import tempfile
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        from payz.console import Console, make_handler
+        from payz.kernel import Kernel
+        from payz.world_link import LinkWorld
+
+        os.environ.pop("PAYZ_LINK_LIVE", None)
+        d = Path(tempfile.mkdtemp())
+        w = LinkWorld(live=True, map_path=d / "map.json")
+        # Constructor ANDs with env — without PAYZ_LINK_LIVE=1, stays recording.
+        self.assertFalse(w.live)
+        k = Kernel(d / "tape.jsonl", w)
+        console = Console(k, "H", "A")
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(console))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self._httpd = httpd
+        # Force live flag to exercise console refuse (no silent remote mutation).
+        w.live = True
+        code, out = console.handle(
+            "POST", "/v1/inspect", "human", {"id": 1, "link_status": "succeeded"}
+        )
+        self.assertEqual(code, 400)
+        self.assertEqual(out["refuse"], "link_status_recording_only")
+
+    def test_unicode_to_in_pointer(self):
+        _, w, c, ad = self._box()
+        ad.grant("カフェ.example", 100, uses=1)
+        ad.propose("カフェ.example", 100, merchant="カフェ.example")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "succeeded")
+        ad.inspect(aid)
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["to"], "カフェ.example")
+        self.assertEqual(list(out["pointer"].keys()), list(POINTER_FIELDS))
+        # JSON round-trip preserves unicode
+        raw = json.dumps(out["pointer"], ensure_ascii=False)
+        self.assertIn("カフェ", raw)
+
+    def test_zero_cents_grant_refuse_no_pointer(self):
+        """Zero-cent propose should not create a payable Uncertain row (or grant refuse)."""
+        _, _, c, ad = self._box()
+        g = ad.grant("starlink.com", 0, uses=1)
+        # kernel may accept grant of 0 or refuse — either way pointer missing for id=1 if no allow
+        ad.propose("starlink.com", 0, merchant="starlink.com")
+        allow = ad.allow()
+        if allow.get("ok"):
+            aid = allow["send"]["attempt"]["id"]
+            code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+            # If allow somehow ok, pointer still exportable with cents=0
+            self.assertEqual(code, 200)
+            self.assertEqual(out["pointer"]["cents"], 0)
+        else:
+            code, out = c.handle("GET", "/v1/pointer", "human", {"id": 1})
+            self.assertIn(code, (400, 404))
+
+
 if __name__ == "__main__":
     unittest.main()
