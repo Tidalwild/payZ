@@ -59,7 +59,8 @@ class LedgerPointer:
         return {k: raw[k] for k in order}
 
     def to_json(self) -> str:
-        return json.dumps(self.to_dict(), sort_keys=True)
+        # Preserve POINTER_FIELDS order (do not sort_keys).
+        return json.dumps(self.to_dict(), ensure_ascii=False)
 
 
 def _outcome_str(raw: Any) -> str:

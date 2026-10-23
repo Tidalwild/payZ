@@ -418,5 +418,29 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(list(ptr.to_dict().keys()), list(POINTER_FIELDS))
 
 
+    def test_to_json_preserves_field_order(self):
+        from payz.aioz_adapter import LedgerPointer
+
+        ptr = LedgerPointer(attempt_id=1, outcome="Sent", to="x", cents=1)
+        raw = json.loads(ptr.to_json())
+        self.assertEqual(list(raw.keys()), list(POINTER_FIELDS))
+
+    def test_bad_fixtures_refused_by_aioz_validate(self):
+        import importlib
+        import sys
+
+        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        if not init.is_file():
+            self.skipTest("aioZ payz_cite not present")
+        userspace = str(init.parent.parent)
+        if userspace not in sys.path:
+            sys.path.insert(0, userspace)
+        mod = importlib.import_module("payz_cite")
+        for name in ("pointer.bad_cents.json", "pointer.bad_empty_outcome.json"):
+            raw = json.loads((FIXTURES / "bad" / name).read_text())
+            with self.assertRaises(mod.BadPointer):
+                mod.validate_pointer(raw)
+
+
 if __name__ == "__main__":
     unittest.main()
