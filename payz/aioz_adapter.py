@@ -121,7 +121,10 @@ class AiozPayAdapter:
                 raw = resp.read().decode() or "{}"
                 return resp.status, json.loads(raw)
         except urllib.error.HTTPError as e:
-            raw = e.read().decode() or "{}"
+            try:
+                raw = e.read().decode() or "{}"
+            finally:
+                e.close()
             try:
                 payload = json.loads(raw)
             except json.JSONDecodeError:
@@ -224,6 +227,19 @@ class AiozPayAdapter:
         seat = "agent" if as_agent else "human"
         token = self.agent_token if as_agent else self._human()
         code, out = self._request("GET", "/v1/state", seat, token, None)
+        out = dict(out)
+        out["_http"] = code
+        return out
+
+    def pointer(self, attempt_id: int) -> dict[str, Any]:
+        """Human-token GET /v1/pointer — aioZ cites this JSON; does not import payZ."""
+        code, out = self._request(
+            "GET",
+            f"/v1/pointer?id={int(attempt_id)}",
+            "human",
+            self._human(),
+            None,
+        )
         out = dict(out)
         out["_http"] = code
         return out
