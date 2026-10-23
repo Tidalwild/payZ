@@ -110,6 +110,38 @@ class PointerE2eExportTests(unittest.TestCase):
         self.assertTrue((td / "response.uncertain.json").is_file())
 
 
+    def test_response_envelope_goldens_key_order(self):
+        for name, outcome in (
+            ("response.ok_sent.json", "Sent"),
+            ("response.ok_uncertain.json", "Uncertain"),
+            ("response.ok_not_sent.json", "NotSent"),
+        ):
+            env = json.loads((ROOT / "fixtures" / name).read_text())
+            self.assertEqual(list(env.keys()), ["ok", "pointer"])
+            self.assertIs(env["ok"], True)
+            self.assertEqual(list(env["pointer"].keys()), list(POINTER_FIELDS))
+            self.assertEqual(env["pointer"]["outcome"], outcome)
+            self.assertEqual(env["pointer"]["source"], "payZ")
+
+    def test_export_failed_via_script(self):
+        p, td = self._run("--status", "failed")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["outcome"], "NotSent")
+        env = json.loads((td / "pointer.json").read_text())
+        self.assertEqual(env["pointer"]["outcome"], "NotSent")
+
+    def test_live_export_matches_uncertain_envelope_keys(self):
+        """E2E Uncertain file uses same key order as fixture goldens."""
+        p, td = self._run("--status", "succeeded")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        live = json.loads((td / "response.uncertain.json").read_text())
+        golden = json.loads((ROOT / "fixtures" / "response.ok_uncertain.json").read_text())
+        self.assertEqual(list(live.keys()), list(golden.keys()))
+        self.assertEqual(list(live["pointer"].keys()), list(golden["pointer"].keys()))
+        self.assertEqual(live["pointer"]["outcome"], "Uncertain")
+
+
 class PointerEdgeRushTests(unittest.TestCase):
     """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
 
@@ -288,6 +320,33 @@ class PointerEdgeRushTests(unittest.TestCase):
         )
         self.assertEqual(code, 400)
         self.assertEqual(out["refuse"], "link_status_recording_only")
+
+
+    def test_post_pointer_agent_403_no_resource_warning(self):
+        _, _, _, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            code, out = ad._request("POST", "/v1/pointer", "agent", "A", {"id": aid})
+            self.assertEqual(code, 403)
+            self.assertEqual(out.get("refuse"), "human_only")
+            res = [w for w in caught if issubclass(w.category, ResourceWarning)]
+            self.assertEqual(res, [], msg=[str(w.message) for w in res])
+
+    def test_failed_status_pointer_not_sent(self):
+        _, w, c, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        w.set_status(aid, "failed")
+        closed = ad.inspect(aid)
+        self.assertTrue(closed.get("ok"))
+        self.assertEqual(closed["attempt"]["outcome"], "NotSent")
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        self.assertEqual(out["pointer"]["outcome"], "NotSent")
 
 
 if __name__ == "__main__":

@@ -27,3 +27,11 @@ HTTP pointer export (human only; agent 403): `GET|POST /v1/pointer` → `{ok, po
 Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
 CI: `.github/workflows/test.yml` runs unittest + both recording smokes + `scripts/check_aioz_contract.py` on push/PR.
 Pointer CLI: `python3 -m payz --world link pointer --id 1` (human host; aioZ cites JSON).
+
+## Pointer export (aioZ cite handoff)
+
+```bash
+python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both
+```
+
+Writes `{ok, pointer}` envelopes for aioZ `cite_from_response` (no payZ import). See [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md).
