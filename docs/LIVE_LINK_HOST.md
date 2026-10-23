@@ -1,13 +1,19 @@
 # M3 prep — Live Link on the kernel host only
 
-**Status.** Founder unlocked live Link on the Mac Studio kernel host on **2026-10-23 HKT** (chat t128u).
+**Status.** Host prep done on Mac Studio **2026-10-23 HKT**; **live Link auth blocked by region**.
+
+Stripe Link Agent Wallet (link-cli agent payments) is available only to **US and Canadian** Link accounts
+([docs](https://docs.stripe.com/agentic-commerce/agents/link-agent-wallet)). Andy’s Link account / region
+(Hong Kong) cannot complete device auth — app reports service unavailable. Until a legitimate US/CA
+Link account can approve the host, treat live as **held**: do not serve `--world link-live`, do not
+create live spend-requests. Judgment work stays on the **recording rail** (`--world link`).
 
 Host facts (not secrets):
 - `link-cli` 0.30.0 at nvm Node 22 PATH (`which link-cli`)
-- `~/.payz/host.env` sets `PAYZ_LINK_LIVE=1` (mode 600)
-- Marker: `~/.payz/UNLOCKED_LIVE_LINK.json`
-- Default recording path unchanged unless you serve with `--world link-live` after sourcing `host.env`
-- `link-cli auth status` must show authenticated before the first live create; device login is a human step in the Link app
+- `~/.payz/host.env` may set `PAYZ_LINK_LIVE=1` (prep only; alone does not make live usable)
+- Marker: `~/.payz/UNLOCKED_LIVE_LINK.json` = host prep, **not** authenticated live
+- Default path: `python3 -m payz --world link serve` (recording; no money)
+- Live resume gate: `link-cli auth status` → authenticated on a US/CA Link account, then `--world link-live`
 
 No live Link API calls in unit tests. No default-on live path. Bot still must not carry Link plugin / Stripe secret / card-in-model.
 
