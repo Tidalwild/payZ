@@ -220,6 +220,18 @@ class PointerE2eExportTests(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0, msg=name + r.stdout)
             self.assertFalse(json.loads(r.stdout).get("ok"))
 
+    def test_both_kit_all_files_validate(self):
+        import subprocess
+        script = ROOT / "scripts" / "validate_pointer_envelope.py"
+        proc, td = self._run("--both")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        for name in ("pointer.json", "response.sent.json", "response.not_sent.json", "response.uncertain.json"):
+            r = subprocess.run(
+                [sys.executable, str(script), str(td / name)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, msg=name + r.stdout + r.stderr)
+
 
 class PointerEdgeRushTests(unittest.TestCase):
     """Extra ResourceWarning / freeze / Uncertain edges for the rush."""
@@ -615,6 +627,18 @@ class PointerEdgeRushTests(unittest.TestCase):
         closed2, ptr2 = ad.pointer_after_inspect(aid)
         self.assertFalse(closed2.get("ok"))
         self.assertIsNone(ptr2)
+
+
+    def test_agent_inspect_403(self):
+        _, _, c, ad = self._box()
+        ad.grant("starlink.com", 100, uses=1)
+        ad.propose("starlink.com", 100, merchant="starlink.com")
+        aid = ad.allow()["send"]["attempt"]["id"]
+        code, out = c.handle("POST", "/v1/inspect", "agent", {"id": aid})
+        self.assertEqual(code, 403)
+        self.assertEqual(out["refuse"], "human_only")
+        via = ad._request("POST", "/v1/inspect", "agent", "A", {"id": aid})
+        self.assertEqual(via[0], 403)
 
 
 if __name__ == "__main__":

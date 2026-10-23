@@ -24,6 +24,11 @@ class T12bHttpSmokeTests(unittest.TestCase):
         self.assertEqual(out["sent"]["outcome"], "Sent")
         self.assertEqual(out["not_sent"]["outcome"], "NotSent")
         self.assertTrue(out["agent_cannot_allow"])
+        self.assertTrue(out.get("agent_cannot_pointer"))
+        self.assertEqual(out["sent"]["pointer"]["source"], "payZ")
+        self.assertEqual(list(out["sent"]["pointer"].keys()), [
+            "attempt_id", "outcome", "source", "being_id", "machine_id", "to", "cents", "note",
+        ])
 
 
 if __name__ == "__main__":
