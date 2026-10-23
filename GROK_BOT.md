@@ -63,3 +63,7 @@ POST /v1/pointer   {"id": <attempt_id>}
 ```
 
 Agent seat gets 403. aioZ appends this JSON as a ledger cite; it does not import payZ or re-dispose money. Golden shapes: `fixtures/ledger_pointer.*.json`.
+
+```bash
+python3 -m payz --world link pointer --id 1
+```

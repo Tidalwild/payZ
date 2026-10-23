@@ -69,6 +69,9 @@ def main() -> None:
     sub.add_parser("log")
     sub.add_parser("serve")
 
+    ptr = sub.add_parser("pointer", help="export LedgerPointer JSON for aioZ cite")
+    ptr.add_argument("--id", type=int, required=True)
+
     ins = sub.add_parser("inspect")
     ins.add_argument("--id", type=int, required=True)
     ins.add_argument(
@@ -126,6 +129,16 @@ def main() -> None:
             out = {"ok": sent.get("ok"), "ask": asked, "send": sent}
     elif args.cmd == "log":
         out = {"ok": True, "attempts": k.log()}
+    elif args.cmd == "pointer":
+        from dataclasses import asdict
+
+        from .aioz_adapter import ledger_pointer_from_attempt
+
+        row = next((asdict(a) for a in k.attempts if a.id == args.id), None)
+        if row is None:
+            out = {"ok": False, "refuse": "missing_attempt"}
+        else:
+            out = {"ok": True, "pointer": ledger_pointer_from_attempt(row).to_dict()}
     elif args.cmd == "inspect":
         if args.link_status is not None and hasattr(k.world, "set_status"):
             k.world.set_status(args.id, args.link_status)

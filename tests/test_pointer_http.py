@@ -190,5 +190,49 @@ class PointerHttpTests(unittest.TestCase):
         self.assertEqual(code, 404)
 
 
+    def test_docs_example_matches_sent_fixture(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs" / "AIOZ_ADAPTER.md").read_text()
+        # extract first fenced json block under Ledger pointer
+        start = doc.index("```json")
+        end = doc.index("```", start + 7)
+        example = json.loads(doc[start + 7 : end].strip())
+        fixture = json.loads((FIXTURES / "ledger_pointer.sent.json").read_text())
+        self.assertEqual(example, fixture)
+
+    def test_cli_pointer_exports(self):
+        import os
+        import subprocess
+        import sys
+
+        home = Path(tempfile.mkdtemp())
+        env = {**os.environ, "HOME": str(home)}
+        # grant+propose+allow on stub ack world via module CLI
+        def run(*extra):
+            return subprocess.run(
+                [sys.executable, "-m", "payz", "--world", "ack", *extra],
+                cwd=str(Path(__file__).resolve().parents[1]),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertEqual(run("grant", "--to", "@alice", "--cents", "100", "--uses", "1").returncode, 0)
+        self.assertEqual(run("propose", "--to", "@alice", "--cents", "100").returncode, 0)
+        allow = run("allow")
+        self.assertEqual(allow.returncode, 0)
+        allow_out = json.loads(allow.stdout)
+        aid = allow_out["send"]["attempt"]["id"]
+        ptr = run("pointer", "--id", str(aid))
+        self.assertEqual(ptr.returncode, 0, ptr.stderr)
+        body = json.loads(ptr.stdout)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["pointer"]["outcome"], "Sent")
+        self.assertEqual(body["pointer"]["source"], "payZ")
+        self.assertEqual(body["pointer"]["attempt_id"], aid)
+        missing = run("pointer", "--id", "99")
+        self.assertEqual(json.loads(missing.stdout)["refuse"], "missing_attempt")
+
+
 if __name__ == "__main__":
     unittest.main()
