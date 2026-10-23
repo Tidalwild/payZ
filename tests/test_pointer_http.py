@@ -442,5 +442,11 @@ class PointerHttpTests(unittest.TestCase):
                 mod.validate_pointer(raw)
 
 
+    def test_response_ok_sent_key_order(self):
+        env = json.loads((FIXTURES / "response.ok_sent.json").read_text())
+        self.assertEqual(list(env["pointer"].keys()), list(POINTER_FIELDS))
+        self.assertEqual(list(env.keys()), ["ok", "pointer"])
+
+
 if __name__ == "__main__":
     unittest.main()
