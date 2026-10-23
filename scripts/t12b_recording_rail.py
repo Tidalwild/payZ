@@ -48,6 +48,8 @@ def run() -> dict:
     code, denied = console.handle("POST", "/v1/allow", "agent", {})
     assert code == 403 and denied.get("refuse") == "human_only"
     assert world.by_attempt == {}
+    code, ap = console.handle("GET", "/v1/pointer", "agent", {"id": 1})
+    assert code == 403 and ap.get("refuse") == "human_only"
 
     results = []
     for status in sorted(LINK_SENT | LINK_NOT_SENT | LINK_STILL_UNKNOWN):
@@ -70,12 +72,18 @@ def run() -> dict:
             assert inspected.get("ok") is False
             assert inspected.get("error") == "still unknown"
             outcome = Outcome.UNCERTAIN.value
-            pointer = None
+            code, pout = console.handle("GET", "/v1/pointer", "human", {"id": aid})
+            assert code == 200 and pout["ok"]
+            pointer = pout["pointer"]
+            assert pointer["outcome"] == "Uncertain"
         else:
             assert inspected.get("ok") is True
             outcome = inspected["attempt"]["outcome"]
             assert outcome == expected
-            pointer = ledger_pointer_from_attempt(inspected["attempt"]).to_dict()
+            code, pout = console.handle("POST", "/v1/pointer", "human", {"id": aid})
+            assert code == 200 and pout["ok"]
+            pointer = pout["pointer"]
+            assert pointer == ledger_pointer_from_attempt(inspected["attempt"]).to_dict()
         results.append(
             {
                 "link_status": status,
@@ -89,6 +97,7 @@ def run() -> dict:
         "ok": True,
         "rail": "recording",
         "agent_cannot_create_link": True,
+        "agent_cannot_pointer": True,
         "results": results,
         "map": {
             "succeeded": "Sent",

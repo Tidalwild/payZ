@@ -63,6 +63,19 @@ python3 -m payz --world link inspect --id 1 --link-status pending_approval  # st
 
 While Uncertain is open for the same pay, another send refuses `open_uncertain`. Do not retry.
 
+## Ledger pointer (aioZ cite)
+
+After Allow (even Uncertain) or after inspect closes Sent|NotSent, human token exports JSON for aioZ to cite — aioZ does **not** import payZ:
+
+```bash
+HUMAN=$(cat ~/.payz/human.token)
+curl -sS "http://127.0.0.1:8787/v1/pointer?id=1" \
+  -H "x-payz-seat: human" -H "x-payz-token: $HUMAN"
+# or: curl -sS -X POST http://127.0.0.1:8787/v1/pointer ... -d '{"id":1}'
+```
+
+Agent seat → 403. Golden shapes: `fixtures/ledger_pointer.*.json`.
+
 ## Automated path
 
 ```bash

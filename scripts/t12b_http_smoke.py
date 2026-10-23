@@ -5,7 +5,8 @@ Boots ThreadingHTTPServer on an ephemeral port, then:
   human pocket-bind + grant → agent propose → human allow → Uncertain
   → human inspect with link_status succeeded → Sent
   → second path denied → NotSent
-  → agent cannot Allow
+  → human GET/POST /v1/pointer → LedgerPointer JSON
+  → agent cannot Allow or pointer
 """
 
 from __future__ import annotations
@@ -47,11 +48,17 @@ def _req(base: str, method: str, path: str, seat: str, token: str, body: dict | 
         with urllib.request.urlopen(r, timeout=5) as resp:
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
-        raw = e.read().decode()
         try:
-            return json.loads(raw)
+            raw = e.read().decode()
+            code = e.code
+        finally:
+            e.close()
+        try:
+            out = json.loads(raw)
         except json.JSONDecodeError:
-            return {"ok": False, "http": e.code, "raw": raw}
+            out = {"ok": False, "http": code, "raw": raw}
+        out.setdefault("http", code)
+        return out
 
 
 def run() -> dict:
@@ -109,6 +116,13 @@ def run() -> dict:
             {"id": aid, "link_status": "succeeded"},
         )
         assert sent.get("ok") and sent["attempt"]["outcome"] == "Sent"
+        ptr = _req(base, "GET", f"/v1/pointer?id={aid}", "human", HUMAN, None)
+        assert ptr.get("ok") and ptr["pointer"]["outcome"] == "Sent"
+        assert ptr["pointer"]["source"] == "payZ"
+        assert ptr["pointer"]["being_id"] == "andy"
+        agent_ptr = _req(base, "GET", f"/v1/pointer?id={aid}", "agent", AGENT, None)
+        assert agent_ptr.get("ok") is False
+        assert agent_ptr.get("refuse") == "human_only" or agent_ptr.get("http") == 403
 
         # NotSent path
         assert _req(
@@ -132,14 +146,17 @@ def run() -> dict:
             {"id": aid2, "link_status": "denied"},
         )
         assert not_sent.get("ok") and not_sent["attempt"]["outcome"] == "NotSent"
+        ptr2 = _req(base, "POST", "/v1/pointer", "human", HUMAN, {"id": aid2})
+        assert ptr2.get("ok") and ptr2["pointer"]["outcome"] == "NotSent"
 
         return {
             "ok": True,
             "rail": "recording",
             "listen": base,
-            "sent": {"attempt_id": aid, "outcome": "Sent"},
-            "not_sent": {"attempt_id": aid2, "outcome": "NotSent"},
+            "sent": {"attempt_id": aid, "outcome": "Sent", "pointer": ptr["pointer"]},
+            "not_sent": {"attempt_id": aid2, "outcome": "NotSent", "pointer": ptr2["pointer"]},
             "agent_cannot_allow": True,
+            "agent_cannot_pointer": True,
         }
     finally:
         httpd.shutdown()
