@@ -511,5 +511,23 @@ class PointerHttpTests(unittest.TestCase):
         self.assertTrue(data.get("ok") or data.get("skipped"))
 
 
+    def test_response_not_ok_shape(self):
+        env = json.loads((FIXTURES / "response.not_ok.json").read_text())
+        self.assertEqual(list(env.keys()), ["ok", "refuse"])
+        self.assertIs(env["ok"], False)
+        self.assertIsInstance(env["refuse"], str)
+        self.assertTrue(env["refuse"])
+
+    def test_live_pointer_matches_sent_golden_keys(self):
+        _, _, c, _, aid = self._closed_sent()
+        code, out = c.handle("GET", "/v1/pointer", "human", {"id": aid})
+        self.assertEqual(code, 200)
+        golden = json.loads((FIXTURES / "ledger_pointer.sent.json").read_text())
+        self.assertEqual(set(out["pointer"].keys()), set(golden.keys()))
+        self.assertEqual(list(out["pointer"].keys()), list(POINTER_FIELDS))
+        self.assertEqual(out["pointer"]["source"], "payZ")
+        self.assertEqual(out["pointer"]["outcome"], "Sent")
+
+
 if __name__ == "__main__":
     unittest.main()
