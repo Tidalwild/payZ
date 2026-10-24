@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .console import serve
@@ -15,6 +16,7 @@ DIR = Path.home() / ".payz"
 TAPE = DIR / "tape.jsonl"
 STATE = DIR / "state.json"
 LINK_MAP = DIR / "link_map.json"
+CARD_MAP = DIR / "card_map.json"
 
 
 def load(mode: str) -> Kernel:
@@ -28,6 +30,15 @@ def load(mode: str) -> Kernel:
 
         # Live still requires PAYZ_LINK_LIVE=1 inside LinkWorld.
         world = LinkWorld(live=True, map_path=LINK_MAP)
+    elif mode == "card":
+        from .world_card import CardWorld
+
+        world = CardWorld(live=False, map_path=CARD_MAP)
+    elif mode == "card-live":
+        from .world_card import CardWorld
+
+        # Live still requires PAYZ_CARD_LIVE=1 inside CardWorld.
+        world = CardWorld(live=True, map_path=CARD_MAP)
     else:
         world = StubWorld(mode)
     k = Kernel(TAPE, world)
@@ -40,13 +51,59 @@ def save(k: Kernel) -> None:
     STATE.write_text(json.dumps(k.dump_state()))
 
 
+def _vault():
+    from .card_vault import CardVault
+
+    return CardVault()
+
+
+def _cmd_vault(args) -> dict:
+    v = _vault()
+    if args.cmd == "vault-add":
+        pan = args.pan
+        if args.pan_file:
+            pan = Path(args.pan_file).read_text().strip()
+        elif args.pan_stdin:
+            pan = sys.stdin.readline().strip()
+        if not pan:
+            return {"ok": False, "refuse": "bad_card", "note": "pan required (--pan-file, --pan-stdin, or --pan)"}
+        try:
+            pub = v.add(
+                pan=pan,
+                exp_month=args.exp_month,
+                exp_year=args.exp_year,
+                cvc=args.cvc or "",
+                holder=args.holder or "",
+                card_id=args.id,
+                make_active=not args.no_bind,
+            )
+        except ValueError as e:
+            return {"ok": False, "refuse": "bad_card", "note": str(e)}
+        return {"ok": True, "card": pub.as_dict()}
+    if args.cmd == "vault-list":
+        return {"ok": True, "cards": v.list_public(), "active_id": v.active_id()}
+    if args.cmd == "vault-remove":
+        try:
+            v.remove(args.id)
+        except KeyError as e:
+            return {"ok": False, "refuse": "missing_card", "note": str(e)}
+        return {"ok": True, "removed": args.id}
+    if args.cmd == "vault-bind":
+        try:
+            pub = v.bind(args.id)
+        except KeyError as e:
+            return {"ok": False, "refuse": "missing_card", "note": str(e)}
+        return {"ok": True, "card": pub.as_dict(), "active_id": pub.id}
+    return {"ok": False, "note": "unknown vault cmd"}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="payz")
     p.add_argument(
         "--world",
         default="ack",
-        choices=("ack", "drop", "refuse", "link", "link-live"),
-        help="ack/drop/refuse stubs; link=recording rail; link-live needs PAYZ_LINK_LIVE=1",
+        choices=("ack", "drop", "refuse", "link", "link-live", "card", "card-live"),
+        help="ack/drop/refuse stubs; link/card=recording rails; *-live need PAYZ_*_LIVE=1",
     )
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8787)
@@ -91,6 +148,12 @@ def main() -> None:
         help="recording Link: set spend-request status then inspect "
         "(succeeded|denied|expired|canceled|failed|pending_approval|approved)",
     )
+    ins.add_argument(
+        "--card-status",
+        default=None,
+        help="recording Card: set checkout status then inspect "
+        "(succeeded|charged|denied|declined|expired|canceled|failed|pending_checkout)",
+    )
 
     pk = sub.add_parser("pocket-bind")
     pk.add_argument("--being", required=True)
@@ -101,7 +164,32 @@ def main() -> None:
     sub.add_parser("pocket-thaw")
     sub.add_parser("pocket")
 
+    va = sub.add_parser("vault-add", help="add Visa/Mastercard/Amex to host vault (~/.payz/cards)")
+    va.add_argument("--pan", default="", help="PAN (prefer --pan-file / --pan-stdin; avoid shell history)")
+    va.add_argument("--pan-file", default=None, help="read PAN from file (0600 recommended)")
+    va.add_argument("--pan-stdin", action="store_true", help="read PAN from first stdin line")
+    va.add_argument("--exp-month", type=int, required=True)
+    va.add_argument("--exp-year", type=int, required=True)
+    va.add_argument("--cvc", default="", help="CVC (stored host-only; never in list/pointer)")
+    va.add_argument("--holder", default="")
+    va.add_argument("--id", default=None, help="optional card id")
+    va.add_argument("--no-bind", action="store_true", help="do not make this card active")
+
+    sub.add_parser("vault-list", help="list vault cards (brand+last4 only; no PAN/CVC)")
+
+    vr = sub.add_parser("vault-remove")
+    vr.add_argument("--id", required=True)
+
+    vb = sub.add_parser("vault-bind", help="set active vault card for card World")
+    vb.add_argument("--id", required=True)
+
     args = p.parse_args()
+
+    if args.cmd.startswith("vault-"):
+        out = _cmd_vault(args)
+        print(json.dumps(out, indent=2))
+        return
+
     k = load(args.world)
     if args.cmd == "serve":
         serve(k, host=args.host, port=args.port, save=lambda: save(k))
@@ -132,6 +220,11 @@ def main() -> None:
         else:
             sent = k.send("kernel")
             out = {"ok": sent.get("ok"), "ask": asked, "send": sent}
+            # Attach public card cite when CardWorld armed (never PAN/CVC).
+            if hasattr(k.world, "cite_for") and sent.get("attempt"):
+                cite = k.world.cite_for(sent["attempt"]["id"])
+                if cite:
+                    out["card_cite"] = cite
     elif args.cmd == "log":
         out = {"ok": True, "attempts": k.log()}
     elif args.cmd == "pointer":
@@ -149,6 +242,8 @@ def main() -> None:
     elif args.cmd == "inspect":
         if args.link_status is not None and hasattr(k.world, "set_status"):
             k.world.set_status(args.id, args.link_status)
+        if args.card_status is not None and hasattr(k.world, "set_status"):
+            k.world.set_status(args.id, args.card_status)
         if args.simulate_remote is not None and hasattr(k.world, "settle"):
             flag = {"yes": True, "no": False, "unknown": None}[args.simulate_remote]
             k.world.settle(args.id, flag)
