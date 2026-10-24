@@ -1,15 +1,15 @@
 # payZ
 
-Independent spend gate. One door. Link is a World, not a Bot plugin.
+Independent spend gate. One door. Link and Card are Worlds, not Bot plugins.
 
 Human and agent enter the console. Only **Allow** disposes. Agent never calls Link.
 
 ```
 agent → propose
 human → grant / Allow
-kernel → Link spend-request create  → Uncertain
-human → tap Link app
-kernel → retrieve = inspect_remote → Sent | NotSent | still unknown
+kernel → World.apply (Link spend-request | Card arm) → Uncertain
+human → tap Link app / complete card checkout
+kernel → inspect_remote → Sent | NotSent | still unknown
 ```
 
 ```bash
@@ -20,6 +20,7 @@ python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail
 
 Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin on the Bot.
 `--world link` is a recording rail (no money). `--world link-live` + `PAYZ_LINK_LIVE=1` runs link-cli on the kernel machine only — see [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md).
+`--world card` is a recording rail over the **host card vault** (Visa/Mastercard/Amex under `~/.payz/cards/`). `--world card-live` + `PAYZ_CARD_LIVE=1` arms pending human checkout (still Uncertain; no auto-charge) — see [docs/CARD_WORLD.md](docs/CARD_WORLD.md).
 
 Operator dry-run: [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md).
 aioZ adapter (pointer only): [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md). Cite recipe: [docs/AIOZ_CITE.md](docs/AIOZ_CITE.md).

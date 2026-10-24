@@ -75,3 +75,17 @@ python3 -m payz --world link pointer --id 1
 ## Pointer → aioZ (recording only)
 
 `python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both` and `python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail` write `{ok,pointer}` for aioZ `cite_from_response`. No live Link. No Bot Link plugin.
+
+
+## Card World (Link alternative)
+
+Host vault under `~/.payz/cards/` (Visa / Mastercard / Amex). Agent still only proposes.
+
+```bash
+python3 -m payz vault-add --pan-file /secure/pan.txt --exp-month 12 --exp-year 2030 --cvc '***'
+python3 -m payz --world card grant --to shop.example --cents 5000 --uses 1
+python3 -m payz --world card allow
+python3 -m payz --world card inspect --id 1 --card-status succeeded
+```
+
+`--world card-live` + `PAYZ_CARD_LIVE=1` arms pending human checkout (Uncertain; brand+last4 cite only). No PAN/CVC in propose, pointer, or Bot chat. See [docs/CARD_WORLD.md](docs/CARD_WORLD.md).
