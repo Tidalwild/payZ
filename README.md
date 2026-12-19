@@ -1,38 +1,64 @@
 # payZ
 
-Independent spend gate. One door. Link and Card are Worlds, not Bot plugins.
+**Independent spend gate for AI agents. One door. `Model proposes; human Allows; Uncertain ≠ retry.`**
 
-Human and agent enter the console. Only **Allow** disposes. Agent never calls Link.
-
-```
-agent → propose
-human → grant / Allow
-kernel → World.apply (Link spend-request | Card arm) → Uncertain
-human → tap Link app / complete card checkout
-kernel → inspect_remote → Sent | NotSent | still unknown
+```text
+agent / MCP  ──propose──▶  console / kernel  ──Allow (human only)──▶  Link / Card World  ──▶  Uncertain
+                                                                                                  │
+                                                            Sent | NotSent | still unknown  ◀──inspect_remote
 ```
 
-```bash
-python3 -m payz --world link serve
+`payZ` is a zero-dependency Python 3.10+ spend-judgment layer that sits **outside** the AI agent so no model or plugin can ever charge a card or retry an uncertain payment on its own.
+
+## Key Properties
+
+- **One disposer:** Only human `Allow` invokes `World.apply`. Agents never receive card PANs, CVCs, or Stripe/Link keys.
+- **Uncertain ≠ retry:** Lost replies stay `Uncertain` and block duplicate charges until `inspect_remote` confirms `NotSent`.
+- **Pocket caps & freeze:** Hard per-agent/per-machine caps with instant freeze and human-only thaw.
+- **Zero-dependency MCP Server:** `python3 -m payz mcp` lets Claude, Cursor, Grok, Antigravity, or any MCP client propose spends and check status safely.
+- **Recording rails by default:** `--world link` and `--world card` simulate real approval flows with zero real money. Live rails require explicit `PAYZ_LINK_LIVE=1` / `PAYZ_CARD_LIVE=1`.
+- **Decoupled ledger pointers:** Exports canonical `{ok, pointer}` envelopes (`GET|POST /v1/pointer` or CLI `pointer`) so host OS ledgers (such as `aioZ`) cite outcomes without importing `payZ`.
+
+## Quickstart
+
+```sh
+# Run the full test suite (150+ unit, HTTP, pointer, and MCP tests)
 python3 -m unittest discover -s tests -v
+
+# Start the loopback human console (recording Link rail, no real money)
+python3 -m payz --world link serve
+
+# Run the recording-rail smoke demo
 python3 scripts/t12b_recording_rail.py --out-dir /tmp/payz-rail
+
+# Verify pointer envelope ordering contract
+python3 scripts/check_aioz_contract.py
 ```
 
-Grok Bot path: [GROK_BOT.md](GROK_BOT.md). Do not install the native Link plugin on the Bot.
-`--world link` is a recording rail (no money). `--world link-live` + `PAYZ_LINK_LIVE=1` runs link-cli on the kernel machine only — see [docs/LIVE_LINK_HOST.md](docs/LIVE_LINK_HOST.md).
-`--world card` is a recording rail over the **host card vault** (Visa/Mastercard/Amex under `~/.payz/cards/`). `--world card-live` + `PAYZ_CARD_LIVE=1` arms pending human checkout (still Uncertain; no auto-charge) — see [docs/CARD_WORLD.md](docs/CARD_WORLD.md).
+## MCP Client Configuration (Agent-Safe Seat)
 
-Operator dry-run: [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md).
-aioZ adapter (pointer only): [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md). Cite recipe: [docs/AIOZ_CITE.md](docs/AIOZ_CITE.md).
-HTTP pointer export (human only; agent 403): `GET|POST /v1/pointer` → `{ok, pointer}` for aioZ `cite_from_response` (aioZ #819 tip `d2beee35`+). Fixtures: `fixtures/ledger_pointer.*.json` + `fixtures/response.*.json` (exact match vs aioZ `fixtures/payz_cite`).
-Plan: [PLAN.md](PLAN.md). Law: [OPTIMAL.md](OPTIMAL.md).
-CI: `.github/workflows/test.yml` runs unittest + both recording smokes + `scripts/check_aioz_contract.py` on push/PR.
-Pointer CLI: `python3 -m payz --world link pointer --id 1` (human host; aioZ cites JSON).
+Exposes ONLY `payz_propose`, `payz_status`, and `payz_pocket_limits` — privileged operations (`allow`, `grant`, `thaw`, `vault`) are refused:
 
-## Pointer export (aioZ cite handoff)
-
-```bash
-python3 scripts/pointer_e2e_export.py --out-dir /tmp/payz-ptr --both
+```json
+{
+  "mcpServers": {
+    "payz": {
+      "command": "python3",
+      "args": ["-m", "payz", "--world", "link", "mcp"],
+      "cwd": "/path/to/payZ"
+    }
+  }
+}
 ```
 
-Writes `{ok, pointer}` envelopes for aioZ `cite_from_response` (no payZ import). See [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md).
+## Docs
+
+- [GROK_BOT.md](GROK_BOT.md) — Agent proposal & human Allow flow
+- [docs/CARD_WORLD.md](docs/CARD_WORLD.md) — Host card vault & recording rail
+- [docs/AIOZ_ADAPTER.md](docs/AIOZ_ADAPTER.md) & [docs/AIOZ_CITE.md](docs/AIOZ_CITE.md) — Decoupled pointer contract
+- [docs/T12b-OPERATOR.md](docs/T12b-OPERATOR.md) — Operator dry-run guide
+- [OPTIMAL.md](OPTIMAL.md) — One-page law
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

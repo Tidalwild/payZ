@@ -7,14 +7,17 @@ Skips (exit 0) if sibling aioZ tree is absent.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAY = ROOT / "fixtures"
+_ENV_AIOZ = os.environ.get("AIOZ_REPO_DIR", "").strip()
 CANDIDATES = [
+    *( [Path(_ENV_AIOZ) / "fixtures" / "payz_cite"] if _ENV_AIOZ else [] ),
+    ROOT.parent / "aioZ-wt" / "payz-ledger-cite-v0" / "fixtures" / "payz_cite",
     Path.home() / "aioZ-wt" / "payz-ledger-cite-v0" / "fixtures" / "payz_cite",
-    Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/fixtures/payz_cite"),
 ]
 
 

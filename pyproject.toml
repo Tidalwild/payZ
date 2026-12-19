@@ -1,5 +1,6 @@
 [project]
 name = "payz"
 version = "0.1.0"
-description = "Mini aioZ pay gate: propose, Ask, dispose, Uncertain ≠ retry"
+description = "Independent spend gate for AI agents: propose, human Allow, Uncertain ≠ retry"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

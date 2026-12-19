@@ -125,6 +125,7 @@ def main() -> None:
     sub.add_parser("allow")
     sub.add_parser("log")
     sub.add_parser("serve")
+    sub.add_parser("mcp", help="run agent-only stdio JSON-RPC 2.0 MCP server (propose/status/limits)")
 
     ptr = sub.add_parser("pointer", help="export {ok,pointer} envelope for aioZ cite_from_response")
     ptr.add_argument("--id", type=int, required=True)
@@ -193,6 +194,11 @@ def main() -> None:
     k = load(args.world)
     if args.cmd == "serve":
         serve(k, host=args.host, port=args.port, save=lambda: save(k))
+        return
+    if args.cmd == "mcp":
+        from .mcp_server import run_stdio_mcp
+
+        run_stdio_mcp(k, save=lambda: save(k))
         return
     if args.cmd == "grant":
         out = k.set_grant(Grant(args.to, args.cents, args.uses))

@@ -318,8 +318,11 @@ class PointerHttpTests(unittest.TestCase):
 
     def test_aioz_payz_cite_schema_contract(self):
         """Field/type contract vs aioZ fixtures/payz_cite when sibling tree is present."""
+        import os
+
+        _env_aioz = os.environ.get("AIOZ_REPO_DIR", "").strip()
         candidates = [
-            Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/fixtures/payz_cite"),
+            *([Path(_env_aioz) / "fixtures" / "payz_cite"] if _env_aioz else []),
             Path(__file__).resolve().parents[2] / "aioZ-wt" / "payz-ledger-cite-v0" / "fixtures" / "payz_cite",
             Path.home() / "aioZ-wt" / "payz-ledger-cite-v0" / "fixtures" / "payz_cite",
         ]
@@ -374,7 +377,11 @@ class PointerHttpTests(unittest.TestCase):
         import importlib.util
         import sys
 
-        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        import os
+
+        _env_aioz = os.environ.get("AIOZ_REPO_DIR", "").strip()
+        _base = Path(_env_aioz) if _env_aioz else (Path.home() / "aioZ-wt" / "payz-ledger-cite-v0")
+        init = _base / "userspace" / "payz_cite" / "__init__.py"
         if not init.is_file():
             self.skipTest("aioZ payz_cite not present")
         userspace = init.parent.parent
@@ -427,7 +434,11 @@ class PointerHttpTests(unittest.TestCase):
         import importlib
         import sys
 
-        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        import os
+
+        _env_aioz = os.environ.get("AIOZ_REPO_DIR", "").strip()
+        _base = Path(_env_aioz) if _env_aioz else (Path.home() / "aioZ-wt" / "payz-ledger-cite-v0")
+        init = _base / "userspace" / "payz_cite" / "__init__.py"
         if not init.is_file():
             self.skipTest("aioZ payz_cite not present")
         userspace = str(init.parent.parent)
@@ -452,7 +463,11 @@ class PointerHttpTests(unittest.TestCase):
         import sys
         import tempfile
 
-        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        import os
+
+        _env_aioz = os.environ.get("AIOZ_REPO_DIR", "").strip()
+        _base = Path(_env_aioz) if _env_aioz else (Path.home() / "aioZ-wt" / "payz-ledger-cite-v0")
+        init = _base / "userspace" / "payz_cite" / "__init__.py"
         if not init.is_file():
             self.skipTest("aioZ payz_cite not present")
         userspace = str(init.parent.parent)

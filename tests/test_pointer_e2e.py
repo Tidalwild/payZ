@@ -64,7 +64,11 @@ class PointerE2eExportTests(unittest.TestCase):
         import importlib
         import sys as _sys
 
-        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        import os
+
+        _env_aioz = os.environ.get("AIOZ_REPO_DIR", "").strip()
+        _base = Path(_env_aioz) if _env_aioz else (Path.home() / "aioZ-wt" / "payz-ledger-cite-v0")
+        init = _base / "userspace" / "payz_cite" / "__init__.py"
         if not init.is_file():
             self.skipTest("aioZ payz_cite not present")
         userspace = str(init.parent.parent)
@@ -147,7 +151,11 @@ class PointerE2eExportTests(unittest.TestCase):
         import importlib
         import sys as _sys
 
-        init = Path("/Users/ay/aioZ-wt/payz-ledger-cite-v0/userspace/payz_cite/__init__.py")
+        import os
+
+        _env_aioz = os.environ.get("AIOZ_REPO_DIR", "").strip()
+        _base = Path(_env_aioz) if _env_aioz else (Path.home() / "aioZ-wt" / "payz-ledger-cite-v0")
+        init = _base / "userspace" / "payz_cite" / "__init__.py"
         if not init.is_file():
             self.skipTest("aioZ payz_cite not present")
         userspace = str(init.parent.parent)
