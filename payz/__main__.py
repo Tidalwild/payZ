@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -48,7 +49,10 @@ def load(mode: str) -> Kernel:
 
 
 def save(k: Kernel) -> None:
-    STATE.write_text(json.dumps(k.dump_state()))
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(k.dump_state()))
+    os.replace(tmp, STATE)
 
 
 def _vault():
@@ -198,7 +202,7 @@ def main() -> None:
     if args.cmd == "mcp":
         from .mcp_server import run_stdio_mcp
 
-        run_stdio_mcp(k, save=lambda: save(k))
+        run_stdio_mcp(k, save=save, reload_kernel=lambda: load(args.world))
         return
     if args.cmd == "grant":
         out = k.set_grant(Grant(args.to, args.cents, args.uses))

@@ -69,16 +69,26 @@ def _sanitize_attempt(row: dict) -> dict:
         "cents": row.get("cents"),
         "merchant": row.get("merchant"),
         "currency": row.get("currency"),
-        "by": row.get("by"),
-        "state": row.get("state"),
         "outcome": row.get("outcome"),
+        "note": row.get("note"),
+        "at": row.get("at"),
     }
+
+
+def _invoke_save(save: Callable | None, active: Kernel) -> None:
+    if save is None:
+        return
+    try:
+        save(active)
+    except TypeError:
+        save()
 
 
 def handle_mcp_request(
     req: dict,
     kernel: Kernel,
-    save: Callable[[], None] | None = None,
+    save: Callable | None = None,
+    reload_kernel: Callable[[], Kernel] | None = None,
 ) -> dict | None:
     method = str(req.get("method") or "")
     req_id = req.get("id")
@@ -105,6 +115,8 @@ def handle_mcp_request(
     if name in HUMAN_ONLY_REFUSED or name.startswith("vault"):
         return _err(req_id, -32003, f"human_only_operation_refused: {name}")
 
+    active = reload_kernel() if reload_kernel is not None else kernel
+
     if name == "payz_propose":
         to = str(args.get("to") or "").strip()
         cents = args.get("cents")
@@ -113,13 +125,12 @@ def handle_mcp_request(
         merchant = str(args.get("merchant") or to).strip()
         currency = str(args.get("currency") or "USD").strip().upper()
         # Agent seat always submits with by="model" — never human!
-        res = kernel.propose(Propose(to=to, cents=cents, merchant=merchant, currency=currency, by="model"))
-        if save is not None:
-            save()
+        res = active.propose(Propose(to=to, cents=cents, merchant=merchant, currency=currency, by="model"))
+        _invoke_save(save, active)
         return _ok(req_id, _tool_result(res, is_error=not res.get("ok", False)))
 
     if name == "payz_status":
-        rows = [_sanitize_attempt(asdict(a)) for a in kernel.attempts]
+        rows = [_sanitize_attempt(asdict(a)) for a in active.attempts]
         aid = args.get("id")
         if isinstance(aid, int) and not isinstance(aid, bool):
             match = next((r for r in rows if r["id"] == aid), None)
@@ -129,13 +140,17 @@ def handle_mcp_request(
         return _ok(req_id, _tool_result({"ok": True, "attempts": rows[-20:]}))
 
     if name == "payz_pocket_limits":
-        pocket = kernel.pocket.as_dict() if kernel.pocket else None
+        pocket = active.pocket.as_dict() if active.pocket else None
         return _ok(req_id, _tool_result({"ok": True, "pocket": pocket}))
 
     return _err(req_id, -32601, f"unknown tool: {name}")
 
 
-def run_stdio_mcp(kernel: Kernel, save: Callable[[], None] | None = None) -> None:
+def run_stdio_mcp(
+    kernel: Kernel,
+    save: Callable | None = None,
+    reload_kernel: Callable[[], Kernel] | None = None,
+) -> None:
     for line in sys.stdin:
         text = line.strip()
         if not text:
@@ -146,7 +161,7 @@ def run_stdio_mcp(kernel: Kernel, save: Callable[[], None] | None = None) -> Non
             sys.stdout.write(json.dumps(_err(None, -32700, f"parse error: {exc}")) + "\n")
             sys.stdout.flush()
             continue
-        resp = handle_mcp_request(req, kernel, save=save)
+        resp = handle_mcp_request(req, kernel, save=save, reload_kernel=reload_kernel)
         if resp is not None:
             sys.stdout.write(json.dumps(resp) + "\n")
             sys.stdout.flush()
